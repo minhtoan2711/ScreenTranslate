@@ -1,20 +1,15 @@
-"""Compact draggable floating toolbar for Game Translation mode."""
+"""Compact dark-mode floating pill toolbar for Game Translation mode."""
 
 from __future__ import annotations
 
 from PyQt6.QtCore import QPoint, Qt, pyqtSignal
-from PyQt6.QtWidgets import (
-    QHBoxLayout,
-    QLabel,
-    QPushButton,
-    QWidget,
-)
+from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QWidget
 
 from app.config import AppConfig
 
 
 class FloatingToolbar(QWidget):
-    """Always-on-top mini bar: Set Region | Translate Now | Frame | EN↔VI | Settings | Hide."""
+    """Always-on-top mini pill: Vùng | Dịch ngay | Viền | EN↔VI | Cài đặt | Ẩn."""
 
     request_select_region = pyqtSignal()
     request_quick_translate = pyqtSignal()
@@ -42,70 +37,70 @@ class FloatingToolbar(QWidget):
         self.setStyleSheet(
             """
             QWidget#toolbarPill {
-                background-color: rgba(15, 23, 42, 235);
-                border: 1px solid #334155;
-                border-radius: 10px;
+                background-color: rgba(24, 24, 28, 240);
+                border: 1px solid #353540;
+                border-radius: 18px;
             }
             QLabel#statusLbl {
-                color: #94a3b8;
+                color: #a1a1aa;
                 font-size: 11px;
-                padding: 0 6px;
+                padding: 0 5px;
             }
             QPushButton {
-                background-color: #1e293b;
-                color: #f8fafc;
-                border: 1px solid #475569;
-                border-radius: 6px;
+                background: transparent;
+                color: #e4e4e7;
+                border: none;
+                border-radius: 12px;
                 padding: 5px 10px;
                 font-size: 12px;
                 font-weight: 600;
             }
             QPushButton:hover {
-                background-color: #334155;
+                background-color: #2c2c35;
+                color: #ffffff;
+            }
+            QPushButton:checked {
+                background-color: #1e3a5f;
+                color: #93c5fd;
             }
             QPushButton:disabled {
-                color: #64748b;
-                background-color: #0f172a;
-                border-color: #1e293b;
+                color: #52525b;
             }
             QPushButton#primaryBtn {
-                background-color: #0284c7;
-                border-color: #38bdf8;
+                background-color: #1d4ed8;
+                color: #ffffff;
             }
             QPushButton#primaryBtn:hover {
-                background-color: #0369a1;
+                background-color: #2563eb;
             }
             QPushButton#primaryBtn:disabled {
-                background-color: #1e293b;
-                border-color: #334155;
-                color: #64748b;
+                background-color: #27272f;
+                color: #52525b;
             }
             """
         )
 
         row = QHBoxLayout(container)
-        row.setContentsMargins(8, 6, 8, 6)
-        row.setSpacing(6)
+        row.setContentsMargins(10, 5, 8, 5)
+        row.setSpacing(4)
 
-        self.grip_label = QLabel("⋮⋮ ST")
-        self.grip_label.setStyleSheet(
-            "color: #38bdf8; font-weight: 700; font-size: 12px; padding-right: 2px;"
-        )
+        self.grip_label = QLabel("⋮⋮")
+        self.grip_label.setStyleSheet("color: #71717a; font-size: 13px; padding: 0 2px;")
         row.addWidget(self.grip_label)
 
-        self.btn_select = QPushButton("Chọn vùng")
-        self.btn_select.setToolTip("Kéo chọn và lưu vùng dịch cố định (ví dụ hộp thoại game)")
+        self.btn_select = QPushButton("⌖ Vùng")
+        self.btn_select.setToolTip("Kéo chọn và lưu vùng dịch cố định (hộp thoại game)")
         self.btn_select.clicked.connect(self.request_select_region.emit)
         row.addWidget(self.btn_select)
 
-        self.btn_translate = QPushButton("Dịch ngay")
+        self.btn_translate = QPushButton("▶ Dịch")
         self.btn_translate.setObjectName("primaryBtn")
         self.btn_translate.clicked.connect(self.request_quick_translate.emit)
         row.addWidget(self.btn_translate)
 
-        self.btn_frame = QPushButton("Khung")
+        self.btn_frame = QPushButton("▢ Viền")
         self.btn_frame.setCheckable(True)
-        self.btn_frame.setToolTip("Hiện/ẩn khung nét đứt đánh dấu vùng dịch đã lưu")
+        self.btn_frame.setToolTip("Hiện/ẩn viền nét đứt đánh dấu vùng dịch đã lưu")
         self.btn_frame.clicked.connect(self.request_toggle_frame.emit)
         row.addWidget(self.btn_frame)
 
@@ -113,19 +108,19 @@ class FloatingToolbar(QWidget):
         self.btn_dir.clicked.connect(self.request_swap.emit)
         row.addWidget(self.btn_dir)
 
-        self.status_label = QLabel("Chưa chọn vùng")
+        self.status_label = QLabel("—")
         self.status_label.setObjectName("statusLbl")
         row.addWidget(self.status_label)
 
         self.btn_settings = QPushButton("⚙")
         self.btn_settings.setToolTip("Cài đặt")
-        self.btn_settings.setFixedWidth(30)
+        self.btn_settings.setFixedWidth(28)
         self.btn_settings.clicked.connect(self.request_settings.emit)
         row.addWidget(self.btn_settings)
 
         self.btn_hide = QPushButton("✕")
-        self.btn_hide.setToolTip("Ẩn thanh công cụ xuống khay hệ thống")
-        self.btn_hide.setFixedWidth(30)
+        self.btn_hide.setToolTip("Ẩn xuống khay hệ thống")
+        self.btn_hide.setFixedWidth(28)
         self.btn_hide.clicked.connect(self.request_hide.emit)
         row.addWidget(self.btn_hide)
 
@@ -139,13 +134,13 @@ class FloatingToolbar(QWidget):
         self.btn_translate.setEnabled(has_region)
         self.btn_frame.setEnabled(has_region)
         self.btn_translate.setToolTip(
-            f"Dịch lại vùng đã lưu ({config.hotkey_quick_translate})"
+            f"Dịch ngay vùng đã lưu ({config.hotkey_quick_translate})"
         )
         if has_region:
             _, _, w, h = config.saved_region_tuple()  # type: ignore[misc]
             self.status_label.setText(f"{w}×{h}")
         else:
-            self.status_label.setText("Chưa chọn vùng")
+            self.status_label.setText("Chưa chọn")
         self.adjustSize()
 
     def set_status(self, text: str) -> None:

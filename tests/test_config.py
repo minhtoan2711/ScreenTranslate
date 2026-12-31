@@ -42,7 +42,7 @@ def test_config_normalizes_invalid_values(tmp_path):
     )
     loaded = load_config(cfg_file)
     assert loaded.direction == "en-vi"
-    assert loaded.display_mode == "overlay"
+    assert loaded.display_mode == "popup"
     assert loaded.cache_size == 512
     assert loaded.saved_region is None
     assert loaded.saved_region_tuple() is None

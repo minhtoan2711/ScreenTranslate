@@ -125,3 +125,40 @@ def group_boxes_into_lines_with_bbox(
             )
         )
     return lines
+
+
+def merge_lines_into_paragraphs(lines: Sequence[str]) -> List[str]:
+    """Join soft-wrapped lines into coherent paragraphs for better translation context.
+
+    Keeps intentional paragraph breaks when a line ends with sentence-ending
+    punctuation (. ! ? : ; …) or is a short standalone header.
+    """
+    paragraphs: List[str] = []
+    buffer: List[str] = []
+
+    def _flush() -> None:
+        if buffer:
+            joined = " ".join(part.strip() for part in buffer if part.strip())
+            # Repair common hyphenated line wraps like "hy-\nphen"
+            joined = joined.replace("- ", "") if joined.endswith("-") else joined
+            if joined:
+                paragraphs.append(joined)
+            buffer.clear()
+
+    sentence_end = (".", "!", "?", ":", ";", "…", "。", "！", "？")
+    for raw in lines:
+        line = (raw or "").strip()
+        if not line:
+            _flush()
+            continue
+        if buffer and buffer[-1].endswith("-") and len(buffer[-1]) > 1:
+            buffer[-1] = buffer[-1][:-1] + line
+        else:
+            buffer.append(line)
+
+        if line.endswith(sentence_end):
+            _flush()
+
+    _flush()
+    return paragraphs
+

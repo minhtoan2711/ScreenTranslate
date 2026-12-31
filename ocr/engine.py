@@ -64,7 +64,7 @@ class EmbeddedOcrEngine:
 
     def __init__(
         self,
-        upscale_min_width: int = 1200,
+        upscale_min_width: int = 0,
         rapidocr_loader: Optional[Callable[[], Any]] = None,
     ) -> None:
         self.upscale_min_width = upscale_min_width

@@ -310,9 +310,11 @@ class AppController(QObject):
             embedded_engine=self.ocr_engine,
             translator=self.translator,
             screen_rect=screen_rect,
+            merge_paragraphs=self.config.merge_paragraphs,
+            display_mode=self.config.display_mode,
             parent=self,
         )
-        worker.status.connect(lambda msg: self.tray.notify("ScreenTranslate", msg))
+        worker.status.connect(lambda msg: self.toolbar.set_status(msg))
         worker.finished_ok.connect(self._on_pipeline_done)
         worker.failed.connect(self._on_pipeline_error)
         self._active_worker = worker
@@ -320,11 +322,11 @@ class AppController(QObject):
 
     def _on_pipeline_done(self, result: PipelineResult) -> None:
         self._last_result = result
-        self.toolbar.refresh_config(self.config)
         if not result.lines:
             self.toolbar.set_status("Không thấy chữ")
             self.tray.notify("Không thấy chữ", "Không phát hiện văn bản trong vùng chọn.")
             return
+        self.toolbar.set_status(f"Xong · {result.elapsed_sec}s")
 
         if self.config.display_mode == "overlay" and result.has_bboxes:
             self.result_popup.hide()

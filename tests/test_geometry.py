@@ -66,3 +66,20 @@ def test_upscale_if_small():
     out2, scale2 = upscale_if_small(large, min_width=1400)
     assert scale2 == 1.0
     assert out2.size == (1800, 900)
+
+
+def test_merge_lines_into_paragraphs():
+    from ocr.geometry import merge_lines_into_paragraphs
+
+    raw_lines = [
+        "Trump convenes Cabinet officials",
+        "as he seriously mulls new Iran",
+        "strikes.",
+        "Second paragraph starts",
+        "here and continues.",
+    ]
+    merged = merge_lines_into_paragraphs(raw_lines)
+    assert merged == [
+        "Trump convenes Cabinet officials as he seriously mulls new Iran strikes.",
+        "Second paragraph starts here and continues.",
+    ]

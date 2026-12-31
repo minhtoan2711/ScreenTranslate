@@ -21,7 +21,7 @@ class AppConfig:
     """User-configurable settings persisted to JSON."""
 
     direction: str = "en-vi"
-    display_mode: str = "overlay"
+    display_mode: str = "popup"
     ocr_backend: str = "embedded"
     translator_backend: str = "online"
     readinvoice_server_url: str = "http://127.0.0.1:8765"
@@ -30,7 +30,8 @@ class AppConfig:
     hotkey_swap: str = "<ctrl>+<shift>+s"
     saved_region: Optional[List[int]] = None  # [left, top, width, height]
     show_floating_toolbar: bool = True
-    upscale_min_width: int = 1200
+    merge_paragraphs: bool = True
+    upscale_min_width: int = 0
     keep_on_top: bool = True
     cache_size: int = 512
 
@@ -39,13 +40,13 @@ class AppConfig:
         if self.direction not in VALID_DIRECTIONS:
             self.direction = "en-vi"
         if self.display_mode not in VALID_DISPLAY_MODES:
-            self.display_mode = "overlay"
+            self.display_mode = "popup"
         if self.ocr_backend not in VALID_OCR_BACKENDS:
             self.ocr_backend = "embedded"
         if self.translator_backend not in VALID_TRANSLATOR_BACKENDS:
             self.translator_backend = "online"
         if not isinstance(self.upscale_min_width, int) or self.upscale_min_width < 0:
-            self.upscale_min_width = 1200
+            self.upscale_min_width = 0
         if not isinstance(self.cache_size, int) or self.cache_size < 16:
             self.cache_size = 512
         self.hotkey_snip = (self.hotkey_snip or "<ctrl>+<shift>+q").strip()

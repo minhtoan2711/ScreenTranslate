@@ -64,6 +64,22 @@ def test_online_translator_parses_response_and_caches():
     assert fake_get.call_count == 1
 
 
+def test_online_translator_batches_multiple_lines():
+    fake_resp = MagicMock()
+    fake_resp.raise_for_status.return_value = None
+    fake_resp.json.return_value = [
+        [["Xin chào\n<<<STSEP>>>\nTạm biệt", "Hello\n<<<STSEP>>>\nGoodbye", None, None]],
+        None,
+        "en",
+    ]
+    fake_get = MagicMock(return_value=fake_resp)
+
+    tr = OnlineTranslator(cache_size=32, http_get=fake_get)
+    out = tr.translate_lines(["Hello", "123", "Goodbye"], "en", "vi")
+    assert out == ["Xin chào", "123", "Tạm biệt"]
+    assert fake_get.call_count == 1
+
+
 def test_argos_translator_uses_lru_cache_and_skips_numbers():
     fake = _FakeArgos()
     tr = ArgosTranslator(cache_size=32, backend_loader=lambda: fake)
