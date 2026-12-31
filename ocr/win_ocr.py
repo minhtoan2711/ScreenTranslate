@@ -1,20 +1,33 @@
 """Native Windows 10/11 OCR adapter using `Windows.Media.Ocr` via `winocr`.
 
-Runs in ~20-60 ms with zero extra model downloads when the English language
-pack is installed on Windows. Safely reports unavailable elsewhere so the
-engine automatically falls back to RapidOCR ONNX.
+Runs in ~20-60 ms with zero extra model downloads when an English language
+pack (e.g. `en-US`, `en-GB`, or `en`) is installed on Windows.
 """
 
 from __future__ import annotations
 
 import asyncio
+import logging
 import sys
 import time
+from pathlib import Path
 from typing import Any, List, Tuple
 
 from PIL import Image
 
 from ocr.geometry import OcrLine, group_boxes_into_lines_with_bbox
+
+_LOG_PATH = Path.home() / ".screentranslate" / "debug.log"
+
+
+def _log_debug(message: str) -> None:
+    try:
+        _LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+        with _LOG_PATH.open("a", encoding="utf-8") as fh:
+            fh.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {message}\n")
+    except Exception:
+        pass
+    logging.getLogger(__name__).debug(message)
 
 
 def is_windows_ocr_available() -> bool:
@@ -25,7 +38,8 @@ def is_windows_ocr_available() -> bool:
         import winocr  # noqa: F401
 
         return True
-    except Exception:
+    except Exception as exc:
+        _log_debug(f"winocr import failed: {exc}")
         return False
 
 
@@ -61,21 +75,50 @@ def _extract_winocr_items(result: Any) -> List[Tuple[list, str, float]]:
     return items
 
 
-def run_windows_ocr(image: Image.Image, lang: str = "en") -> Tuple[List[OcrLine], str, float]:
-    """Run Windows.Media.Ocr synchronously and return (lines, raw_text, elapsed_sec)."""
+def _run_coro(coro: Any) -> Any:
+    try:
+        return asyncio.run(coro)
+    except RuntimeError:
+        loop = asyncio.new_event_loop()
+        try:
+            return loop.run_until_complete(coro)
+        finally:
+            loop.close()
+
+
+def _lang_candidates(lang: str) -> List[str]:
+    norm = (lang or "en").lower()
+    if norm == "en":
+        return ["en-US", "en-GB", "en"]
+    if norm == "vi":
+        return ["vi-VN", "vi"]
+    return [lang]
+
+
+def run_windows_ocr(
+    image: Image.Image, lang: str = "en"
+) -> Tuple[List[OcrLine], str, float]:
+    """Run Windows.Media.Ocr synchronously, trying BCP-47 language candidates."""
     import winocr
 
     t0 = time.time()
     rgb = image.convert("RGB")
-    coro = winocr.recognize_pil(rgb, lang=lang)
-    try:
-        result = asyncio.run(coro)
-    except RuntimeError:
-        loop = asyncio.new_event_loop()
+    last_exc: Exception | None = None
+    result = None
+
+    for candidate in _lang_candidates(lang):
         try:
-            result = loop.run_until_complete(coro)
-        finally:
-            loop.close()
+            if hasattr(winocr, "recognize_pil_sync"):
+                result = winocr.recognize_pil_sync(rgb, lang=candidate)
+            else:
+                result = _run_coro(winocr.recognize_pil(rgb, lang=candidate))
+            break
+        except Exception as exc:
+            last_exc = exc
+            _log_debug(f"winocr failed for lang='{candidate}': {exc}")
+
+    if result is None:
+        raise RuntimeError(f"Windows OCR failed for {lang}: {last_exc}")
 
     items = _extract_winocr_items(result)
     lines = group_boxes_into_lines_with_bbox(items, scale=1.0)

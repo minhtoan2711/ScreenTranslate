@@ -43,6 +43,8 @@ class PipelineResult:
     ocr_engine: str
     translator_engine: str
     elapsed_sec: float
+    ocr_sec: float = 0.0
+    translate_sec: float = 0.0
     image_hash: str = ""
 
 
@@ -118,9 +120,11 @@ class OcrTranslateWorker(QThread):
                 units = originals
                 sep = "\n"
 
+            t_tr0 = time.time()
             tr_units = self.translator.translate_lines(
                 units, source="en", target="vi"
             )
+            tr_sec = round(time.time() - t_tr0, 2)
             tr_engine = getattr(self.translator, "last_engine_name", "Google")
             raw_original = sep.join(units)
             raw_translated = sep.join(tr_units)
@@ -145,6 +149,8 @@ class OcrTranslateWorker(QThread):
                     ocr_engine=ocr_result.engine,
                     translator_engine=tr_engine,
                     elapsed_sec=round(time.time() - t0, 2),
+                    ocr_sec=round(ocr_result.elapsed_sec, 2),
+                    translate_sec=tr_sec,
                     image_hash=self.img_hash,
                 )
             )

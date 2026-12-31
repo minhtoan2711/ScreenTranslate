@@ -37,6 +37,7 @@ jobs:
             --collect-data onnxruntime `
             --collect-binaries onnxruntime `
             --collect-all winocr `
+            --collect-all winrt `
             --hidden-import rapidocr_onnxruntime `
             --hidden-import winocr `
             --hidden-import pynput.keyboard._win32 `

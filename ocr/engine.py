@@ -22,7 +22,7 @@ from ocr.geometry import (
     group_boxes_into_lines_with_bbox,
     upscale_if_small,
 )
-from ocr.win_ocr import is_windows_ocr_available, run_windows_ocr
+from ocr.win_ocr import _log_debug, is_windows_ocr_available, run_windows_ocr
 
 
 @dataclass
@@ -134,7 +134,8 @@ class EmbeddedOcrEngine:
                     elapsed_sec=round(elapsed, 2),
                     has_bboxes=True,
                 )
-            except Exception:
+            except Exception as exc:
+                _log_debug(f"EmbeddedOcrEngine falling back to RapidOCR: {exc}")
                 self._win_ocr_failed = True
 
         return self._run_rapidocr(image)

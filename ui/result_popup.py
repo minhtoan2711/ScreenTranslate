@@ -231,7 +231,7 @@ class ResultPopupWindow(QWidget):
         self.trans_label.setText(result.raw_translated)
         self.char_count_label.setText(f"{len(result.raw_original)} ký tự")
         self.meta_label.setText(
-            f"{result.ocr_engine} · {result.translator_engine} · {result.elapsed_sec}s"
+            f"{result.ocr_engine} {result.ocr_sec:.2f}s · {result.translator_engine} {result.translate_sec:.2f}s"
         )
         self.adjustSize()
 

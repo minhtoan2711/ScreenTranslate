@@ -226,10 +226,12 @@ class FloatingToolbar(QWidget):
 
         self.orig_label.setText(result.raw_original)
         self.trans_label.setText(result.raw_translated)
-        tag = "0ms (không đổi)" if cached else f"{result.elapsed_sec}s"
-        self.meta_label.setText(
-            f"{result.ocr_engine} · {result.translator_engine} · {tag}"
+        tag = (
+            "0ms (không đổi)"
+            if cached
+            else f"{result.ocr_engine} {result.ocr_sec:.2f}s · {result.translator_engine} {result.translate_sec:.2f}s"
         )
+        self.meta_label.setText(tag)
         self._apply_original_visibility()
         self.adjustSize()
 
