@@ -20,7 +20,7 @@ class AppConfig:
 
     direction: str = "en-vi"
     ocr_backend: str = "auto"
-    translator_backend: str = "edge"
+    translator_backend: str = "google"
     readinvoice_server_url: str = "http://127.0.0.1:8765"
     hotkey_fixed: str = "<ctrl>+<shift>+d"
     hotkey_reselect: str = "<ctrl>+<shift>+s"
@@ -38,7 +38,7 @@ class AppConfig:
         if self.ocr_backend not in VALID_OCR_BACKENDS:
             self.ocr_backend = "auto"
         if self.translator_backend not in VALID_TRANSLATOR_BACKENDS:
-            self.translator_backend = "edge"
+            self.translator_backend = "google"
         if not isinstance(self.upscale_min_width, int) or self.upscale_min_width < 0:
             self.upscale_min_width = 0
         if not isinstance(self.cache_size, int) or self.cache_size < 16:

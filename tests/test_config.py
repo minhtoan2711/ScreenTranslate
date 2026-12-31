@@ -41,7 +41,7 @@ def test_config_normalizes_invalid_values(tmp_path):
     loaded = load_config(cfg_file)
     assert loaded.direction == "en-vi"
     assert loaded.ocr_backend == "auto"
-    assert loaded.translator_backend == "edge"
+    assert loaded.translator_backend == "google"
     assert loaded.cache_size == 512
     assert loaded.saved_region is None
     assert loaded.saved_region_tuple() is None

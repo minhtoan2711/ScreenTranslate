@@ -2,6 +2,10 @@
 
 Runs in ~20-60 ms with zero extra model downloads when an English language
 pack (e.g. `en-US`, `en-GB`, or `en`) is installed on Windows.
+
+Note: `winocr.recognize_pil_sync()` returns a plain Python `dict` via
+`picklify()`, whereas `winocr.recognize_pil()` returns a WinRT object.
+`_extract_winocr_items()` handles both formats safely.
 """
 
 from __future__ import annotations
@@ -30,6 +34,13 @@ def _log_debug(message: str) -> None:
     logging.getLogger(__name__).debug(message)
 
 
+def _field(obj: Any, name: str, default: Any = None) -> Any:
+    """Read a field from either a dict (recognize_pil_sync) or a WinRT object."""
+    if isinstance(obj, dict):
+        return obj.get(name, default)
+    return getattr(obj, name, default)
+
+
 def is_windows_ocr_available() -> bool:
     """Return True if running on Windows and `winocr` is importable."""
     if sys.platform != "win32":
@@ -44,27 +55,30 @@ def is_windows_ocr_available() -> bool:
 
 
 def _extract_winocr_items(result: Any) -> List[Tuple[list, str, float]]:
-    """Convert winocr result lines/words into polygon boxes for our line grouper."""
+    """Convert winocr dict or WinRT result into polygon boxes for line grouping."""
     items: List[Tuple[list, str, float]] = []
-    lines = getattr(result, "lines", None) or []
+    lines = _field(result, "lines") or []
     for line in lines:
-        words = getattr(line, "words", None) or []
-        text = getattr(line, "text", "") or ""
+        words = _field(line, "words") or []
+        text = _field(line, "text", "") or ""
         if not text.strip():
             continue
         if words:
-            xs = []
-            ys = []
+            xs: List[float] = []
+            ys: List[float] = []
             for word in words:
-                rect = getattr(word, "bounding_rect", None)
+                rect = _field(word, "bounding_rect")
                 if rect is None:
                     continue
-                x = float(rect.x)
-                y = float(rect.y)
-                w = float(rect.width)
-                h = float(rect.height)
-                xs.extend([x, x + w])
-                ys.extend([y, y + h])
+                x = _field(rect, "x")
+                y = _field(rect, "y")
+                w = _field(rect, "width")
+                h = _field(rect, "height")
+                if None in (x, y, w, h):
+                    continue
+                xf, yf, wf, hf = float(x), float(y), float(w), float(h)
+                xs.extend([xf, xf + wf])
+                ys.extend([yf, yf + hf])
             if xs and ys:
                 x1, x2 = min(xs), max(xs)
                 y1, y2 = min(ys), max(ys)
@@ -72,6 +86,14 @@ def _extract_winocr_items(result: Any) -> List[Tuple[list, str, float]]:
                 items.append((box, text.strip(), 1.0))
                 continue
         items.append(([[0, 0], [1, 0], [1, 1], [0, 1]], text.strip(), 1.0))
+
+    if not items:
+        fallback_text = _field(result, "text", "") or ""
+        for idx, raw_line in enumerate(fallback_text.splitlines()):
+            clean = raw_line.strip()
+            if clean:
+                y = float(idx * 24)
+                items.append(([[0, y], [100, y], [100, y + 18], [0, y + 18]], clean, 1.0))
     return items
 
 

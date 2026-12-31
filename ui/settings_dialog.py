@@ -71,10 +71,10 @@ class SettingsDialog(QDialog):
         form.addRow("Nguồn OCR:", self.ocr_combo)
 
         self.translator_combo = QComboBox()
+        self.translator_combo.addItem("Google Translate (khuyên dùng, nhanh)", "google")
         self.translator_combo.addItem("Microsoft Edge (dự phòng Google)", "edge")
-        self.translator_combo.addItem("Google Translate", "google")
         self.translator_combo.setCurrentIndex(
-            0 if config.translator_backend == "edge" else 1
+            0 if config.translator_backend == "google" else 1
         )
         form.addRow("Công cụ dịch:", self.translator_combo)
 
