@@ -95,8 +95,8 @@ def test_readinvoice_client_health_and_ocr():
     assert res.elapsed_sec == 0.42
 
 
-def test_winocr_extract_items_supports_dict_from_recognize_pil_sync():
-    from ocr.win_ocr import _extract_winocr_items
+def test_winocr_extract_lines_supports_dict_from_recognize_pil_sync():
+    from ocr.win_ocr import _extract_winocr_lines
 
     payload = {
         "text": "Hello world\nSecond line",
@@ -106,11 +106,11 @@ def test_winocr_extract_items_supports_dict_from_recognize_pil_sync():
                 "words": [
                     {
                         "text": "Hello",
-                        "bounding_rect": {"x": 10, "y": 20, "width": 40, "height": 16},
+                        "bounding_rect": {"x": 15, "y": 30, "width": 60, "height": 24},
                     },
                     {
                         "text": "world",
-                        "bounding_rect": {"x": 55, "y": 20, "width": 45, "height": 16},
+                        "bounding_rect": {"x": 82.5, "y": 30, "width": 67.5, "height": 24},
                     },
                 ],
             },
@@ -119,22 +119,22 @@ def test_winocr_extract_items_supports_dict_from_recognize_pil_sync():
                 "words": [
                     {
                         "text": "Second",
-                        "bounding_rect": {"x": 10, "y": 50, "width": 55, "height": 16},
+                        "bounding_rect": {"x": 15, "y": 75, "width": 82.5, "height": 24},
                     }
                 ],
             },
         ],
     }
-    items = _extract_winocr_items(payload)
-    assert len(items) == 2
-    assert items[0][1] == "Hello world"
-    assert items[0][0] == [[10.0, 20.0], [100.0, 20.0], [100.0, 36.0], [10.0, 36.0]]
-    assert items[1][1] == "Second line"
+    lines = _extract_winocr_lines(payload, scale=1.5)
+    assert len(lines) == 2
+    assert lines[0].text == "Hello world"
+    assert lines[0].bbox == (10, 20, 100, 36)
+    assert lines[1].text == "Second line"
 
 
-def test_winocr_extract_items_falls_back_to_top_level_text():
-    from ocr.win_ocr import _extract_winocr_items
+def test_winocr_extract_lines_falls_back_to_top_level_text():
+    from ocr.win_ocr import _extract_winocr_lines
 
     payload = {"text": "Line A\nLine B", "lines": []}
-    items = _extract_winocr_items(payload)
-    assert [t for _, t, _ in items] == ["Line A", "Line B"]
+    lines = _extract_winocr_lines(payload, scale=1.0)
+    assert [l.text for l in lines] == ["Line A", "Line B"]

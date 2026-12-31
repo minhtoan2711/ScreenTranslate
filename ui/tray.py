@@ -35,10 +35,10 @@ class ScreenTranslateTray(QSystemTrayIcon):
         self.setToolTip("ScreenTranslate (EN → VI)")
 
         self._menu = QMenu()
-        self._act_fixed = QAction("Dịch theo vùng cố định (Ctrl+Shift+D)", self._menu)
+        self._act_fixed = QAction("Dịch theo vùng cố định (Alt+Shift+D)", self._menu)
         self._act_fixed.triggered.connect(self.action_fixed.emit)
 
-        self._act_quick = QAction("Dịch nhanh (Ctrl+Shift+Q)", self._menu)
+        self._act_quick = QAction("Dịch nhanh (Alt+Shift+Q)", self._menu)
         self._act_quick.triggered.connect(self.action_quick.emit)
 
         self._act_settings = QAction("Cài đặt...", self._menu)
@@ -54,6 +54,14 @@ class ScreenTranslateTray(QSystemTrayIcon):
         self._menu.addAction(self._act_quit)
 
         self.setContextMenu(self._menu)
+
+    def refresh_hotkeys(self, hotkey_fixed: str, hotkey_quick: str) -> None:
+        from ui.settings_dialog import format_hotkey_display
+
+        self._act_fixed.setText(
+            f"Dịch theo vùng cố định ({format_hotkey_display(hotkey_fixed)})"
+        )
+        self._act_quick.setText(f"Dịch nhanh ({format_hotkey_display(hotkey_quick)})")
 
     def notify(self, title: str, message: str) -> None:
         if self.supportsMessages():

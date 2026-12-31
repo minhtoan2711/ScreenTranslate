@@ -17,7 +17,7 @@ def main() -> int:
     controller = AppController(app)
     controller.tray.notify(
         "ScreenTranslate sẵn sàng (EN → VI)",
-        "Ctrl+Shift+D: Dịch theo vùng cố định · Ctrl+Shift+Q: Dịch nhanh",
+        "Alt+Shift+D: Dịch theo vùng cố định · Alt+Shift+Q: Dịch nhanh",
     )
     return app.exec()
 

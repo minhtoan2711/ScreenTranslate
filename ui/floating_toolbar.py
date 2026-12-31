@@ -1,4 +1,4 @@
-"""Unified frameless dark-mode floating bar + attached translation result card."""
+"""Unified frameless dark-mode floating bar + auto-sizing 1/2-column result view."""
 
 from __future__ import annotations
 
@@ -14,14 +14,11 @@ from PyQt6.QtWidgets import (
 )
 
 from app.workers import PipelineResult
+from ui.layout_view import TranslationContentView
 
 
 class FloatingToolbar(QWidget):
-    """Single cohesive window for Fixed-Region Translation (EN -> VI).
-
-    Top bar: ⋮⋮ | ⌖ Vùng (S) | ▶ Dịch (D) | Gốc | Viền | ⧉ Copy | ✕
-    Below:   (optional original text) + bold Vietnamese translation + status meta
-    """
+    """Single cohesive window for Fixed-Region Translation (EN -> VI)."""
 
     request_reselect = pyqtSignal()
     request_translate = pyqtSignal()
@@ -33,6 +30,7 @@ class FloatingToolbar(QWidget):
         super().__init__()
         self._drag_offset: QPoint | None = None
         self._raw_translated = ""
+        self._has_original = False
         self._show_original = show_original
 
         self.setWindowFlags(
@@ -47,14 +45,14 @@ class FloatingToolbar(QWidget):
 
         self.card = QFrame(self)
         self.card.setObjectName("fixedCard")
-        self.card.setMinimumWidth(420)
-        self.card.setMaximumWidth(680)
+        self.card.setMinimumWidth(460)
+        self.card.setMaximumWidth(760)
         outer.addWidget(self.card)
 
         self.setStyleSheet(
             """
             QFrame#fixedCard {
-                background-color: rgba(24, 24, 28, 242);
+                background-color: rgba(24, 24, 28, 245);
                 border: 1px solid #353540;
                 border-radius: 14px;
             }
@@ -90,25 +88,13 @@ class FloatingToolbar(QWidget):
                 max-height: 1px;
                 min-height: 1px;
             }
-            QLabel#origLabel {
-                color: #a1a1aa;
-                font-size: 12px;
-            }
-            QLabel#transLabel {
-                color: #fafafa;
-                font-size: 14px;
-                font-weight: 700;
-            }
-            QLabel#metaLabel {
-                color: #71717a;
-                font-size: 11px;
-            }
+            QLabel#metaLabel { color: #71717a; font-size: 11px; }
             """
         )
 
-        root = QVBoxLayout(self.card)
-        root.setContentsMargins(10, 8, 10, 10)
-        root.setSpacing(8)
+        self._root = QVBoxLayout(self.card)
+        self._root.setContentsMargins(12, 8, 12, 10)
+        self._root.setSpacing(8)
 
         # Top control pill bar
         bar = QHBoxLayout()
@@ -119,13 +105,13 @@ class FloatingToolbar(QWidget):
         bar.addWidget(grip)
 
         self.btn_reselect = QPushButton("⌖ Vùng")
-        self.btn_reselect.setToolTip("Chọn lại vùng dịch cố định (Ctrl+Shift+S)")
+        self.btn_reselect.setToolTip("Chọn lại vùng dịch cố định (Alt+Shift+S)")
         self.btn_reselect.clicked.connect(self.request_reselect.emit)
         bar.addWidget(self.btn_reselect)
 
         self.btn_translate = QPushButton("▶ Dịch")
         self.btn_translate.setObjectName("primaryBtn")
-        self.btn_translate.setToolTip("Dịch lại vùng cố định (Ctrl+Shift+D)")
+        self.btn_translate.setToolTip("Dịch lại vùng cố định (Alt+Shift+D)")
         self.btn_translate.clicked.connect(self.request_translate.emit)
         bar.addWidget(self.btn_translate)
 
@@ -155,46 +141,51 @@ class FloatingToolbar(QWidget):
         btn_close.clicked.connect(self.request_close_all.emit)
         bar.addWidget(btn_close)
 
-        root.addLayout(bar)
+        self._root.addLayout(bar)
 
-        # Divider + attached result area
-        self.divider = QFrame()
-        self.divider.setObjectName("divider")
-        root.addWidget(self.divider)
+        divider = QFrame()
+        divider.setObjectName("divider")
+        self._root.addWidget(divider)
 
-        self.orig_label = QLabel("")
-        self.orig_label.setObjectName("origLabel")
-        self.orig_label.setWordWrap(True)
-        self.orig_label.setTextInteractionFlags(
-            Qt.TextInteractionFlag.TextSelectableByMouse
+        self.orig_view = TranslationContentView(
+            text_color="#a1a1aa", font_size=12, bold=False, max_height=200
         )
-        root.addWidget(self.orig_label)
+        self._root.addWidget(self.orig_view)
 
-        self.trans_label = QLabel("Chọn vùng cố định để bắt đầu dịch (EN → VI)")
-        self.trans_label.setObjectName("transLabel")
-        self.trans_label.setWordWrap(True)
-        self.trans_label.setTextInteractionFlags(
-            Qt.TextInteractionFlag.TextSelectableByMouse
+        self.orig_divider = QFrame()
+        self.orig_divider.setObjectName("divider")
+        self._root.addWidget(self.orig_divider)
+
+        self.trans_view = TranslationContentView(
+            text_color="#fafafa", font_size=14, bold=True, max_height=280
         )
-        root.addWidget(self.trans_label)
+        self.trans_view.set_plain_text("Chọn vùng cố định để bắt đầu dịch (EN → VI)")
+        self._root.addWidget(self.trans_view)
 
-        self.meta_label = QLabel("Ctrl+Shift+D: dịch lại · Ctrl+Shift+S: chọn lại vùng")
+        self.meta_label = QLabel("Alt+Shift+D: dịch lại · Alt+Shift+S: chọn lại vùng")
         self.meta_label.setObjectName("metaLabel")
-        root.addWidget(self.meta_label)
+        self._root.addWidget(self.meta_label)
 
         self._apply_original_visibility()
-        self.adjustSize()
+        self._refit()
         self.move(60, 60)
+
+    def _refit(self) -> None:
+        self._root.activate()
+        self.card.adjustSize()
+        self.adjustSize()
+        self.resize(self.sizeHint())
 
     def _on_toggle_original(self) -> None:
         self._show_original = self.btn_orig.isChecked()
         self._apply_original_visibility()
         self.request_toggle_original.emit(self._show_original)
-        self.adjustSize()
+        self._refit()
 
     def _apply_original_visibility(self) -> None:
-        has_text = bool(self.orig_label.text().strip())
-        self.orig_label.setVisible(self._show_original and has_text)
+        show = self._show_original and self._has_original
+        self.orig_view.setVisible(show)
+        self.orig_divider.setVisible(show)
 
     def _copy_translated(self) -> None:
         if not self._raw_translated:
@@ -211,39 +202,47 @@ class FloatingToolbar(QWidget):
 
     def set_status(self, text: str) -> None:
         self.meta_label.setText(text)
-        self.adjustSize()
+        self._refit()
 
     def display_result(self, result: PipelineResult, cached: bool = False) -> None:
         self._raw_translated = result.raw_translated
         self.btn_copy.setText("⧉ Copy")
         if not result.lines:
-            self.orig_label.setText("")
-            self.trans_label.setText("Không phát hiện văn bản trong vùng chọn.")
-            self.meta_label.setText(f"{result.ocr_engine} · {result.elapsed_sec}s")
+            self._has_original = False
+            self.orig_view.set_plain_text("")
+            self.trans_view.set_plain_text("Không phát hiện văn bản trong vùng chọn.")
+            self.meta_label.setText(f"{result.ocr_engine} · {result.ocr_sec:.2f}s")
             self._apply_original_visibility()
-            self.adjustSize()
+            self._refit()
             return
 
-        self.orig_label.setText(result.raw_original)
-        self.trans_label.setText(result.raw_translated)
+        self._has_original = bool(result.raw_original.strip())
+        self.orig_view.set_rows(
+            result.columns, result.original_rows, result.raw_original
+        )
+        self.trans_view.set_rows(
+            result.columns, result.translated_rows, result.raw_translated
+        )
+        col_tag = " · 2 cột" if result.columns >= 2 else ""
         tag = (
-            "0ms (không đổi)"
+            f"0ms (không đổi){col_tag}"
             if cached
-            else f"{result.ocr_engine} {result.ocr_sec:.2f}s · {result.translator_engine} {result.translate_sec:.2f}s"
+            else f"{result.ocr_engine} {result.ocr_sec:.2f}s · {result.translator_engine} {result.translate_sec:.2f}s{col_tag}"
         )
         self.meta_label.setText(tag)
         self._apply_original_visibility()
-        self.adjustSize()
+        self._refit()
 
     def reset_view(self) -> None:
         self._raw_translated = ""
-        self.orig_label.setText("")
-        self.trans_label.setText("Chọn vùng cố định để bắt đầu dịch (EN → VI)")
-        self.meta_label.setText("Ctrl+Shift+D: dịch lại · Ctrl+Shift+S: chọn lại vùng")
+        self._has_original = False
+        self.orig_view.set_plain_text("")
+        self.trans_view.set_plain_text("Chọn vùng cố định để bắt đầu dịch (EN → VI)")
+        self.meta_label.setText("Alt+Shift+D: dịch lại · Alt+Shift+S: chọn lại vùng")
         self.btn_copy.setText("⧉ Copy")
         self.btn_frame.setChecked(False)
         self._apply_original_visibility()
-        self.adjustSize()
+        self._refit()
 
     def mousePressEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton:

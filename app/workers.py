@@ -1,17 +1,17 @@
-"""Background QThread worker for fast OCR + batched translation + image hashing."""
+"""Background QThread worker for fast OCR, layout detection, and batched translation."""
 
 from __future__ import annotations
 
 import hashlib
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import List, Optional, Tuple
 
 from PIL import Image
 from PyQt6.QtCore import QThread, pyqtSignal
 
 from ocr.engine import EmbeddedOcrEngine, OcrResult
-from ocr.geometry import merge_lines_into_paragraphs
+from ocr.geometry import detect_layout_columns
 from ocr.readinvoice_client import ReadInvoiceOcrClient
 from translator.base import TranslatorBase
 
@@ -32,7 +32,7 @@ class TranslatedLine:
 
 @dataclass
 class PipelineResult:
-    """Combined OCR + translation output."""
+    """Combined OCR + layout + translation output."""
 
     image: Image.Image
     screen_rect: Optional[Tuple[int, int, int, int]]
@@ -46,10 +46,13 @@ class PipelineResult:
     ocr_sec: float = 0.0
     translate_sec: float = 0.0
     image_hash: str = ""
+    columns: int = 1
+    original_rows: List[List[str]] = field(default_factory=list)
+    translated_rows: List[List[str]] = field(default_factory=list)
 
 
 class OcrTranslateWorker(QThread):
-    """Runs OCR extraction and batched translation off the Qt main thread."""
+    """Runs OCR extraction, column detection, and single-batch translation."""
 
     status = pyqtSignal(str)
     finished_ok = pyqtSignal(object)  # PipelineResult
@@ -85,9 +88,7 @@ class OcrTranslateWorker(QThread):
             if client.health_check():
                 self.status.emit("Đang đọc chữ (ReadInvoice)...")
                 return client.extract_lines(self.image, lang="en")
-            self.status.emit("Đang đọc chữ...")
-        else:
-            self.status.emit("Đang đọc chữ...")
+        self.status.emit("Đang đọc chữ...")
         return self.embedded_engine.extract_lines(self.image, lang="en")
 
     def run(self) -> None:
@@ -106,37 +107,59 @@ class OcrTranslateWorker(QThread):
                         ocr_engine=ocr_result.engine,
                         translator_engine="—",
                         elapsed_sec=round(time.time() - t0, 2),
+                        ocr_sec=round(ocr_result.elapsed_sec, 2),
                         image_hash=self.img_hash,
                     )
                 )
                 return
 
             self.status.emit("Đang dịch...")
-            originals = [l.text for l in ocr_result.lines]
-            if self.merge_paragraphs:
-                units = merge_lines_into_paragraphs(originals)
-                sep = "\n\n"
-            else:
-                units = originals
-                sep = "\n"
+            layout = detect_layout_columns(
+                ocr_result.lines, merge_paragraphs=self.merge_paragraphs
+            )
+
+            # Flatten non-empty cells into a single batch HTTP call
+            flat_texts: List[str] = []
+            positions: List[Tuple[int, int]] = []
+            for r_idx, row in enumerate(layout.rows):
+                for c_idx, cell in enumerate(row):
+                    if cell.strip():
+                        flat_texts.append(cell)
+                        positions.append((r_idx, c_idx))
 
             t_tr0 = time.time()
-            tr_units = self.translator.translate_lines(
-                units, source="en", target="vi"
+            flat_translated = self.translator.translate_lines(
+                flat_texts, source="en", target="vi"
             )
             tr_sec = round(time.time() - t_tr0, 2)
             tr_engine = getattr(self.translator, "last_engine_name", "Google")
-            raw_original = sep.join(units)
-            raw_translated = sep.join(tr_units)
+
+            tr_rows: List[List[str]] = [
+                ["" for _ in row] for row in layout.rows
+            ]
+            for (r_idx, c_idx), tr_text in zip(positions, flat_translated):
+                tr_rows[r_idx][c_idx] = tr_text
+
+            if layout.columns == 1:
+                sep = "\n\n" if self.merge_paragraphs else "\n"
+                raw_original = sep.join(row[0] for row in layout.rows if row[0])
+                raw_translated = sep.join(row[0] for row in tr_rows if row[0])
+            else:
+                raw_original = "\n".join(
+                    " | ".join(c for c in row if c) for row in layout.rows
+                )
+                raw_translated = "\n".join(
+                    " | ".join(c for c in row if c) for row in tr_rows
+                )
 
             paired = [
                 TranslatedLine(
                     original=line.text,
-                    translated=tr_units[0] if idx == 0 and tr_units else "",
+                    translated="",
                     bbox=line.bbox,
                     confidence=line.confidence,
                 )
-                for idx, line in enumerate(ocr_result.lines)
+                for line in ocr_result.lines
             ]
             self.finished_ok.emit(
                 PipelineResult(
@@ -152,6 +175,9 @@ class OcrTranslateWorker(QThread):
                     ocr_sec=round(ocr_result.elapsed_sec, 2),
                     translate_sec=tr_sec,
                     image_hash=self.img_hash,
+                    columns=layout.columns,
+                    original_rows=layout.rows,
+                    translated_rows=tr_rows,
                 )
             )
         except Exception as exc:

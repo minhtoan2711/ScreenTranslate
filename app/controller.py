@@ -71,6 +71,7 @@ class AppController(QObject):
         self.quick_popup.request_resnip.connect(self.start_quick_translate)
 
         self.tray = ScreenTranslateTray()
+        self.tray.refresh_hotkeys(self.config.hotkey_fixed, self.config.hotkey_quick)
         self.tray.action_fixed.connect(self.trigger_fixed_mode)
         self.tray.action_quick.connect(self.start_quick_translate)
         self.tray.action_settings.connect(self.open_settings)
@@ -144,7 +145,7 @@ class AppController(QObject):
             self.toolbar.show()
         self.snip_overlay.begin(
             "EN → VI",
-            hint="Kéo chọn VÙNG DỊCH CỐ ĐỊNH (Ctrl+Shift+D dịch lại · Ctrl+Shift+S chọn lại) • Esc hủy",
+            hint="Kéo chọn VÙNG DỊCH CỐ ĐỊNH (Alt+Shift+D dịch lại · Alt+Shift+S chọn lại) • Esc hủy",
         )
 
     def start_quick_translate(self) -> None:
@@ -164,19 +165,23 @@ class AppController(QObject):
             return
 
         was_frame_visible = self.region_frame.isVisible()
-        if was_frame_visible:
+        need_hide = was_frame_visible and not self.region_frame.excluded_from_capture
+        if need_hide:
             self.region_frame.hide()
             self.app.processEvents()
+            import time
+
+            time.sleep(0.06)
 
         try:
             img = capture_region(*region)
         except Exception as exc:
-            if was_frame_visible and self._frame_enabled:
+            if need_hide and self._frame_enabled:
                 self.region_frame.show_region(*region)
             self.toolbar.set_status(f"Lỗi chụp: {exc}")
             return
 
-        if was_frame_visible and self._frame_enabled:
+        if need_hide and self._frame_enabled:
             self.region_frame.show_region(*region)
 
         img_hash = image_signature(img)
@@ -310,6 +315,9 @@ class AppController(QObject):
                 self.translator = _build_translator(self.config)
             self.quick_popup.set_keep_on_top(self.config.keep_on_top)
             save_config(self.config)
+            self.tray.refresh_hotkeys(
+                self.config.hotkey_fixed, self.config.hotkey_quick
+            )
             if hotkeys_changed:
                 try:
                     self.hotkeys.update(

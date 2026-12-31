@@ -22,9 +22,9 @@ class AppConfig:
     ocr_backend: str = "auto"
     translator_backend: str = "google"
     readinvoice_server_url: str = "http://127.0.0.1:8765"
-    hotkey_fixed: str = "<ctrl>+<shift>+d"
-    hotkey_reselect: str = "<ctrl>+<shift>+s"
-    hotkey_quick: str = "<ctrl>+<shift>+q"
+    hotkey_fixed: str = "<alt>+<shift>+d"
+    hotkey_reselect: str = "<alt>+<shift>+s"
+    hotkey_quick: str = "<alt>+<shift>+q"
     saved_region: Optional[List[int]] = None  # [left, top, width, height]
     show_original_text: bool = True
     merge_paragraphs: bool = True
@@ -43,9 +43,9 @@ class AppConfig:
             self.upscale_min_width = 0
         if not isinstance(self.cache_size, int) or self.cache_size < 16:
             self.cache_size = 512
-        self.hotkey_fixed = (self.hotkey_fixed or "<ctrl>+<shift>+d").strip()
-        self.hotkey_reselect = (self.hotkey_reselect or "<ctrl>+<shift>+s").strip()
-        self.hotkey_quick = (self.hotkey_quick or "<ctrl>+<shift>+q").strip()
+        self.hotkey_fixed = (self.hotkey_fixed or "<alt>+<shift>+d").strip()
+        self.hotkey_reselect = (self.hotkey_reselect or "<alt>+<shift>+s").strip()
+        self.hotkey_quick = (self.hotkey_quick or "<alt>+<shift>+q").strip()
         self.readinvoice_server_url = (
             self.readinvoice_server_url or "http://127.0.0.1:8765"
         ).rstrip("/")

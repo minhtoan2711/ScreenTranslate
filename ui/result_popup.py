@@ -14,10 +14,11 @@ from PyQt6.QtWidgets import (
 )
 
 from app.workers import PipelineResult
+from ui.layout_view import TranslationContentView
 
 
 class ResultPopupWindow(QWidget):
-    """Frameless dark card shown near the snipped region for `Dịch nhanh`."""
+    """Frameless dark card supporting auto-sizing, scrolling, and 2-column tables."""
 
     request_resnip = pyqtSignal()
 
@@ -36,8 +37,8 @@ class ResultPopupWindow(QWidget):
 
         self.card = QFrame(self)
         self.card.setObjectName("popupCard")
-        self.card.setMinimumWidth(400)
-        self.card.setMaximumWidth(620)
+        self.card.setMinimumWidth(460)
+        self.card.setMaximumWidth(760)
         outer.addWidget(self.card)
 
         self.setStyleSheet(
@@ -99,8 +100,6 @@ class ResultPopupWindow(QWidget):
                 font-weight: 700;
                 letter-spacing: 0.6px;
             }
-            QLabel#origText { color: #a1a1aa; font-size: 12.5px; }
-            QLabel#transText { color: #fafafa; font-size: 14px; font-weight: 700; }
             QLabel#metaText { color: #71717a; font-size: 11px; }
             QFrame#divider {
                 background-color: #2b2b34;
@@ -110,9 +109,9 @@ class ResultPopupWindow(QWidget):
             """
         )
 
-        root = QVBoxLayout(self.card)
-        root.setContentsMargins(14, 12, 14, 12)
-        root.setSpacing(10)
+        self._root = QVBoxLayout(self.card)
+        self._root.setContentsMargins(14, 12, 14, 12)
+        self._root.setSpacing(10)
 
         header = QHBoxLayout()
         header.setSpacing(6)
@@ -132,7 +131,9 @@ class ResultPopupWindow(QWidget):
         self.btn_pin.setCheckable(True)
         self.btn_pin.setChecked(self._keep_on_top)
         self.btn_pin.setToolTip("Ghim cửa sổ luôn trên cùng")
-        self.btn_pin.clicked.connect(lambda: self.set_keep_on_top(self.btn_pin.isChecked()))
+        self.btn_pin.clicked.connect(
+            lambda: self.set_keep_on_top(self.btn_pin.isChecked())
+        )
 
         btn_close = QPushButton("✕")
         btn_close.setObjectName("iconBtn")
@@ -141,7 +142,7 @@ class ResultPopupWindow(QWidget):
 
         header.addWidget(self.btn_pin)
         header.addWidget(btn_close)
-        root.addLayout(header)
+        self._root.addLayout(header)
 
         orig_hdr = QHBoxLayout()
         orig_lbl = QLabel("BẢN GỐC")
@@ -155,24 +156,21 @@ class ResultPopupWindow(QWidget):
             lambda: QApplication.clipboard().setText(self._raw_original)
         )
         orig_hdr.addWidget(btn_copy_orig)
-        root.addLayout(orig_hdr)
+        self._root.addLayout(orig_hdr)
 
-        self.orig_label = QLabel("")
-        self.orig_label.setObjectName("origText")
-        self.orig_label.setWordWrap(True)
-        self.orig_label.setTextInteractionFlags(
-            Qt.TextInteractionFlag.TextSelectableByMouse
+        self.orig_view = TranslationContentView(
+            text_color="#a1a1aa", font_size=12, bold=False, max_height=220
         )
-        root.addWidget(self.orig_label)
+        self._root.addWidget(self.orig_view)
 
         self.char_count_label = QLabel("0 ký tự")
         self.char_count_label.setObjectName("metaText")
         self.char_count_label.setAlignment(Qt.AlignmentFlag.AlignRight)
-        root.addWidget(self.char_count_label)
+        self._root.addWidget(self.char_count_label)
 
         divider = QFrame()
         divider.setObjectName("divider")
-        root.addWidget(divider)
+        self._root.addWidget(divider)
 
         tr_hdr = QHBoxLayout()
         tr_lbl = QLabel("BẢN DỊCH")
@@ -183,15 +181,12 @@ class ResultPopupWindow(QWidget):
         self.btn_copy_tr.setObjectName("iconBtn")
         self.btn_copy_tr.clicked.connect(self._copy_translated)
         tr_hdr.addWidget(self.btn_copy_tr)
-        root.addLayout(tr_hdr)
+        self._root.addLayout(tr_hdr)
 
-        self.trans_label = QLabel("")
-        self.trans_label.setObjectName("transText")
-        self.trans_label.setWordWrap(True)
-        self.trans_label.setTextInteractionFlags(
-            Qt.TextInteractionFlag.TextSelectableByMouse
+        self.trans_view = TranslationContentView(
+            text_color="#fafafa", font_size=14, bold=True, max_height=300
         )
-        root.addWidget(self.trans_label)
+        self._root.addWidget(self.trans_view)
 
         footer = QHBoxLayout()
         self.meta_label = QLabel("")
@@ -203,7 +198,7 @@ class ResultPopupWindow(QWidget):
         btn_snip.setObjectName("footerBtn")
         btn_snip.clicked.connect(self.request_resnip.emit)
         footer.addWidget(btn_snip)
-        root.addLayout(footer)
+        self._root.addLayout(footer)
 
     def _apply_window_flags(self) -> None:
         flags = Qt.WindowType.FramelessWindowHint | Qt.WindowType.Tool
@@ -227,13 +222,23 @@ class ResultPopupWindow(QWidget):
         self._raw_original = result.raw_original
         self._raw_translated = result.raw_translated
         self.btn_copy_tr.setText("⧉ Copy")
-        self.orig_label.setText(result.raw_original)
-        self.trans_label.setText(result.raw_translated)
-        self.char_count_label.setText(f"{len(result.raw_original)} ký tự")
-        self.meta_label.setText(
-            f"{result.ocr_engine} {result.ocr_sec:.2f}s · {result.translator_engine} {result.translate_sec:.2f}s"
+
+        self.orig_view.set_rows(
+            result.columns, result.original_rows, result.raw_original
         )
+        self.trans_view.set_rows(
+            result.columns, result.translated_rows, result.raw_translated
+        )
+        self.char_count_label.setText(f"{len(result.raw_original)} ký tự")
+        col_tag = " · 2 cột" if result.columns >= 2 else ""
+        self.meta_label.setText(
+            f"{result.ocr_engine} {result.ocr_sec:.2f}s · {result.translator_engine} {result.translate_sec:.2f}s{col_tag}"
+        )
+
+        self._root.activate()
+        self.card.adjustSize()
         self.adjustSize()
+        self.resize(self.sizeHint())
 
         if result.screen_rect is not None:
             left, top, _, height = result.screen_rect

@@ -83,3 +83,32 @@ def test_merge_lines_into_paragraphs():
         "Trump convenes Cabinet officials as he seriously mulls new Iran strikes.",
         "Second paragraph starts here and continues.",
     ]
+
+
+def test_detect_layout_single_column():
+    from ocr.geometry import OcrLine, detect_layout_columns
+
+    lines = [
+        OcrLine("CNN Exclusive", (20, 10, 180, 28)),
+        OcrLine("CIA recently assessed", (20, 34, 210, 52)),
+        OcrLine("Cuban drones.", (20, 58, 160, 76)),
+    ]
+    layout = detect_layout_columns(lines, merge_paragraphs=True)
+    assert layout.columns == 1
+    assert layout.rows == [["CNN Exclusive CIA recently assessed Cuban drones."]]
+
+
+def test_detect_layout_two_columns():
+    from ocr.geometry import OcrLine, detect_layout_columns
+
+    lines = [
+        OcrLine("just the politics", (20, 100, 180, 120)),
+        OcrLine("New York City adds", (290, 100, 480, 120)),
+        OcrLine("A growing effort seeks", (20, 126, 200, 146)),
+        OcrLine("tightened security.", (290, 126, 460, 146)),
+    ]
+    layout = detect_layout_columns(lines, merge_paragraphs=True)
+    assert layout.columns == 2
+    assert len(layout.rows) == 1
+    assert layout.rows[0][0] == "just the politics A growing effort seeks"
+    assert layout.rows[0][1] == "New York City adds tightened security."

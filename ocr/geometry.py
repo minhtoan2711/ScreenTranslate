@@ -162,3 +162,110 @@ def merge_lines_into_paragraphs(lines: Sequence[str]) -> List[str]:
     _flush()
     return paragraphs
 
+
+@dataclass
+class LayoutResult:
+    """Detected column structure for rendering either plain paragraphs or a 2-col table."""
+
+    columns: int  # 1 or 2
+    rows: List[List[str]]  # Each row has `columns` text cells
+
+
+def detect_layout_columns(
+    lines: Sequence[OcrLine],
+    merge_paragraphs: bool = True,
+) -> LayoutResult:
+    """Detect whether OCR lines form a 1-column flow or a 2-column layout.
+
+    Uses vertical gap projection (a clear horizontal whitespace corridor separating
+    left and right text blocks) — runs in < 1 ms with zero external dependencies.
+    """
+    clean = [l for l in lines if l.text and l.text.strip()]
+    if not clean:
+        return LayoutResult(columns=1, rows=[])
+
+    # Estimate typical line height
+    heights = sorted(max(8, l.bbox[3] - l.bbox[1]) for l in clean)
+    median_h = heights[len(heights) // 2]
+
+    # Try to find a clean vertical split corridor between x-intervals
+    min_x = min(l.bbox[0] for l in clean)
+    max_x = max(l.bbox[2] for l in clean)
+    total_w = max_x - min_x
+
+    split_x: float | None = None
+    if total_w >= max(240, median_h * 12) and len(clean) >= 2:
+        intervals = sorted((l.bbox[0], l.bbox[2]) for l in clean)
+        merged_iv: List[Tuple[int, int]] = []
+        for s, e in intervals:
+            if not merged_iv or s > merged_iv[-1][1]:
+                merged_iv.append((s, e))
+            else:
+                merged_iv[-1] = (merged_iv[-1][0], max(merged_iv[-1][1], e))
+
+        # Check for widest horizontal gap between disjoint X clusters
+        best_gap = 0
+        best_mid = 0.0
+        min_gap_needed = max(36, int(median_h * 2.0))
+        for i in range(len(merged_iv) - 1):
+            gap = merged_iv[i + 1][0] - merged_iv[i][1]
+            if gap > best_gap:
+                best_gap = gap
+                best_mid = (merged_iv[i][1] + merged_iv[i + 1][0]) / 2.0
+
+        if best_gap >= min_gap_needed:
+            left_count = sum(1 for l in clean if (l.bbox[0] + l.bbox[2]) / 2.0 < best_mid)
+            right_count = len(clean) - left_count
+            if left_count >= 1 and right_count >= 1:
+                split_x = best_mid
+
+    def _join_cell(cell_lines: Sequence[str]) -> str:
+        if not cell_lines:
+            return ""
+        if merge_paragraphs:
+            return " ".join(merge_lines_into_paragraphs(cell_lines))
+        return "\n".join(cell_lines)
+
+    if split_x is None:
+        # 1-column flow: sort top -> bottom
+        ordered = sorted(clean, key=lambda l: (l.bbox[1], l.bbox[0]))
+        texts = [l.text.strip() for l in ordered]
+        if merge_paragraphs:
+            paras = merge_lines_into_paragraphs(texts)
+            return LayoutResult(columns=1, rows=[[p] for p in paras])
+        return LayoutResult(columns=1, rows=[[t] for t in texts])
+
+    # 2-column layout: group into horizontal bands by vertical gaps
+    ordered = sorted(clean, key=lambda l: (l.bbox[1], l.bbox[0]))
+    bands: List[List[OcrLine]] = []
+    band_gap = max(10, int(median_h * 0.9))
+    for line in ordered:
+        if not bands:
+            bands.append([line])
+            continue
+        prev_bottom = max(item.bbox[3] for item in bands[-1])
+        if line.bbox[1] - prev_bottom > band_gap:
+            bands.append([line])
+        else:
+            bands[-1].append(line)
+
+    rows: List[List[str]] = []
+    for band in bands:
+        left_items = sorted(
+            (l for l in band if (l.bbox[0] + l.bbox[2]) / 2.0 < split_x),
+            key=lambda l: (l.bbox[1], l.bbox[0]),
+        )
+        right_items = sorted(
+            (l for l in band if (l.bbox[0] + l.bbox[2]) / 2.0 >= split_x),
+            key=lambda l: (l.bbox[1], l.bbox[0]),
+        )
+        rows.append(
+            [
+                _join_cell([l.text.strip() for l in left_items]),
+                _join_cell([l.text.strip() for l in right_items]),
+            ]
+        )
+
+    return LayoutResult(columns=2, rows=rows)
+
+
