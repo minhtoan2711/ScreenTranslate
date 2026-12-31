@@ -3,24 +3,18 @@ set -e
 cd "$(dirname "$0")"
 
 if [ ! -d ".venv" ]; then
-  echo "[1/4] Tạo môi trường ảo Python (.venv)..."
+  echo "[1/3] Tạo môi trường ảo Python (.venv)..."
   python3 -m venv .venv
 fi
 
 source .venv/bin/activate
 
-if [ ! -f ".venv/.installed" ]; then
-  echo "[2/4] Cài đặt thư viện nhẹ (PyQt6 + PaddleOCR + Argos Translate)..."
+if [ ! -f ".venv/.installed_onnx" ]; then
+  echo "[2/3] Cài đặt bản siêu nhẹ (PyQt6 + RapidOCR ONNX + requests)..."
   python -m pip install --upgrade pip
   pip install -r requirements.txt
-  echo ok > .venv/.installed
+  echo ok > .venv/.installed_onnx
 fi
 
-if [ ! -f ".venv/.models_ready" ]; then
-  echo "[3/4] Tải model dịch offline Argos EN <-> VI (chỉ chạy 1 lần đầu)..."
-  python setup_models.py
-  echo ok > .venv/.models_ready
-fi
-
-echo "[4/4] Khởi động ScreenTranslate..."
+echo "[3/3] Khởi động ScreenTranslate..."
 python main.py

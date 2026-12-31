@@ -1,29 +1,23 @@
-# ScreenTranslate (Offline EN ↔ VI • Nhẹ • Hỗ trợ Dịch Game)
+# ScreenTranslate (Siêu nhẹ • PP-OCR ONNX • Dịch Game)
 
-Ứng dụng desktop (Python / PyQt6) dịch văn bản bằng **chụp ảnh màn hình** và **dịch game bằng vùng cố định**, sử dụng **PaddleOCR thuần** (đã bỏ `VietOCR / PyTorch` để giảm ~400–500 MB) và dịch **Anh ↔ Việt hoàn toàn offline** bằng **Argos Translate**.
+Ứng dụng desktop (Python / PyQt6) dịch văn bản bằng **chụp ảnh màn hình** và **dịch game bằng vùng cố định**, sử dụng **RapidOCR (PP-OCR chạy trên ONNX Runtime, ~20 MB)** — **không cần `PyTorch` hay `PaddlePaddle`**, kèm **dịch online miễn phí (`Google Translate`, 0 MB)**.
 
 ## Tính năng chính
+- **Siêu nhẹ & không lỗi `torch/shm.dll`:**
+  - OCR: **RapidOCR ONNX** (`PP-OCR` dạng `.onnx` ~20 MB, chạy CPU nhanh, giữ tọa độ `bbox` để vẽ Overlay).
+  - Dịch thuật mặc định: **Google Translate online** (0 MB, không cần API key, kèm cache LRU).
+  - Tùy chọn nâng cao trong Cài đặt: kết nối server `ReadInvoice-Offline` (`http://127.0.0.1:8765`), hoặc cài `requirements-offline.txt` nếu muốn dùng **Argos Translate** offline.
 - **Chế độ Dịch Game (Thanh công cụ nổi + Vùng dịch cố định):**
-  - Thanh công cụ nổi (`⋮⋮ ST`) luôn nằm trên cùng: **`Chọn vùng`**, **`Dịch ngay`**, **`Khung`** (hiện/ẩn viền nét đứt đánh dấu vùng đã lưu), **`EN → VI / VI → EN`**, **`Cài đặt`**.
-  - Chỉ cần kéo chọn vùng phụ đề game **1 lần**, sau đó bấm **`Ctrl+Shift+D`** để dịch tức thì mỗi khi thoại đổi — **không cần chọn lại vùng**.
-  - Khi chụp vùng đã lưu, khung nét đứt tự ẩn tạm thời để không dính vào ảnh OCR.
+  - Thanh công cụ nổi (`⋮⋮ ST`): **`Chọn vùng`**, **`Dịch ngay`**, **`Khung`** (hiện/ẩn viền nét đứt xuyên chuột), **`EN → VI / VI → EN`**, **`⚙ Cài đặt`**.
+  - Chọn vùng phụ đề game **1 lần**, sau đó bấm **`Ctrl+Shift+D`** để dịch ngay — **không cần chọn lại vùng**.
 - **Phím tắt toàn cục:**
   - `Ctrl+Shift+D`: dịch nhanh **vùng đã lưu** (chế độ game).
   - `Ctrl+Shift+Q`: kéo chọn chụp 1 vùng mới bất kỳ.
   - `Ctrl+Shift+S`: đảo nhanh hướng dịch **`EN → VI`** ↔ **`VI → EN`**.
-- **OCR gọn nhẹ:**
-  - Dùng **PaddleOCR** (`lang="en"` và `lang="vi"`), giữ tọa độ `bbox` để vẽ Overlay đè đúng dòng chữ.
-  - Không còn phụ thuộc `VietOCR` / `PyTorch`.
-  - Vẫn giữ tùy chọn kết nối server nội bộ `ReadInvoice-Offline` tại `http://127.0.0.1:8765` trong Cài đặt.
-- **Dịch Offline 100%:** dùng **Argos Translate** (`en→vi` & `vi→en`) kèm cache LRU.
 - **Hai chế độ hiển thị:** **Overlay** (dịch đè lên ảnh, hover xem bản gốc) và **Popup song song** (`Gốc | Bản dịch`).
 
-## Yêu cầu
-- Python **3.9 – 3.11** (khuyên dùng Python **3.10** trên Windows).
-- Lần chạy đầu cần mạng để tải thư viện và model (`PaddleOCR`, `Argos EN↔VI`). Sau đó chạy **100% offline**.
-
 ## Cách chạy nhanh
-- **Windows:** nhấp đúp `run.bat`.
+- **Windows:** nhấp đúp `run.bat` *(yêu cầu Python 3.9–3.11 đã tick `Add Python to PATH`)*.
 - **Linux / macOS:**
   ```bash
   chmod +x run.sh

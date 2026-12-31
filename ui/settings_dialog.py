@@ -45,7 +45,7 @@ class SettingsDialog(QDialog):
         form.addRow("Chế độ hiển thị:", self.mode_combo)
 
         self.ocr_combo = QComboBox()
-        self.ocr_combo.addItem("PaddleOCR nội bộ (nhẹ, EN & VI)", "embedded")
+        self.ocr_combo.addItem("PP-OCR ONNX nội bộ (~20 MB, nhẹ)", "embedded")
         self.ocr_combo.addItem(
             "Server ReadInvoice-Offline (127.0.0.1:8765)", "readinvoice_server"
         )
@@ -53,6 +53,16 @@ class SettingsDialog(QDialog):
             0 if config.ocr_backend == "embedded" else 1
         )
         form.addRow("Nguồn OCR:", self.ocr_combo)
+
+        self.translator_combo = QComboBox()
+        self.translator_combo.addItem("Google Translate online (0 MB, nhanh)", "online")
+        self.translator_combo.addItem(
+            "Argos Translate offline (tùy chọn, cần cài thêm)", "argos_offline"
+        )
+        self.translator_combo.setCurrentIndex(
+            0 if config.translator_backend == "online" else 1
+        )
+        form.addRow("Công cụ dịch:", self.translator_combo)
 
         self.server_url_edit = QLineEdit(config.readinvoice_server_url)
         form.addRow("URL ReadInvoice server:", self.server_url_edit)
@@ -93,6 +103,7 @@ class SettingsDialog(QDialog):
             direction=self.direction_combo.currentData(),
             display_mode=self.mode_combo.currentData(),
             ocr_backend=self.ocr_combo.currentData(),
+            translator_backend=self.translator_combo.currentData(),
             readinvoice_server_url=self.server_url_edit.text().strip(),
             hotkey_quick_translate=self.hotkey_quick_edit.text().strip()
             or "<ctrl>+<shift>+d",

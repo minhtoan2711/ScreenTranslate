@@ -13,6 +13,7 @@ DEFAULT_CONFIG_PATH = DEFAULT_CONFIG_DIR / "config.json"
 VALID_DIRECTIONS = ("en-vi", "vi-en")
 VALID_DISPLAY_MODES = ("overlay", "popup")
 VALID_OCR_BACKENDS = ("embedded", "readinvoice_server")
+VALID_TRANSLATOR_BACKENDS = ("online", "argos_offline")
 
 
 @dataclass
@@ -22,13 +23,14 @@ class AppConfig:
     direction: str = "en-vi"
     display_mode: str = "overlay"
     ocr_backend: str = "embedded"
+    translator_backend: str = "online"
     readinvoice_server_url: str = "http://127.0.0.1:8765"
     hotkey_snip: str = "<ctrl>+<shift>+q"
     hotkey_quick_translate: str = "<ctrl>+<shift>+d"
     hotkey_swap: str = "<ctrl>+<shift>+s"
     saved_region: Optional[List[int]] = None  # [left, top, width, height]
     show_floating_toolbar: bool = True
-    upscale_min_width: int = 1400
+    upscale_min_width: int = 1200
     keep_on_top: bool = True
     cache_size: int = 512
 
@@ -40,8 +42,10 @@ class AppConfig:
             self.display_mode = "overlay"
         if self.ocr_backend not in VALID_OCR_BACKENDS:
             self.ocr_backend = "embedded"
+        if self.translator_backend not in VALID_TRANSLATOR_BACKENDS:
+            self.translator_backend = "online"
         if not isinstance(self.upscale_min_width, int) or self.upscale_min_width < 0:
-            self.upscale_min_width = 1400
+            self.upscale_min_width = 1200
         if not isinstance(self.cache_size, int) or self.cache_size < 16:
             self.cache_size = 512
         self.hotkey_snip = (self.hotkey_snip or "<ctrl>+<shift>+q").strip()

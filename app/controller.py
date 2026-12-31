@@ -15,6 +15,8 @@ from app.hotkey import GlobalHotkeyManager
 from app.workers import OcrTranslateWorker, PipelineResult
 from ocr.engine import EmbeddedOcrEngine
 from translator.argos_engine import ArgosTranslator
+from translator.base import TranslatorBase
+from translator.online_engine import OnlineTranslator
 from ui.floating_toolbar import FloatingToolbar
 from ui.region_frame import RegionFrameOverlay
 from ui.result_overlay import ResultOverlayWindow
@@ -22,6 +24,12 @@ from ui.result_popup import ResultPopupWindow
 from ui.settings_dialog import SettingsDialog
 from ui.snip_overlay import SnipOverlay
 from ui.tray import ScreenTranslateTray
+
+
+def _build_translator(cfg: AppConfig) -> TranslatorBase:
+    if cfg.translator_backend == "argos_offline":
+        return ArgosTranslator(cache_size=cfg.cache_size)
+    return OnlineTranslator(cache_size=cfg.cache_size)
 
 
 def _qimage_to_pil(qimg: QImage) -> Image.Image:
@@ -47,7 +55,7 @@ class AppController(QObject):
         self.ocr_engine = EmbeddedOcrEngine(
             upscale_min_width=self.config.upscale_min_width
         )
-        self.translator = ArgosTranslator(cache_size=self.config.cache_size)
+        self.translator: TranslatorBase = _build_translator(self.config)
 
         self._active_worker: Optional[OcrTranslateWorker] = None
         self._last_result: Optional[PipelineResult] = None
@@ -242,8 +250,14 @@ class AppController(QObject):
                 != self.config.hotkey_quick_translate
                 or new_cfg.hotkey_swap != self.config.hotkey_swap
             )
+            translator_changed = (
+                new_cfg.translator_backend != self.config.translator_backend
+            )
             self.config = new_cfg
             self.ocr_engine.upscale_min_width = self.config.upscale_min_width
+            if translator_changed:
+                self.translator = _build_translator(self.config)
+                self.result_popup.translator = self.translator
             save_config(self.config)
             self._refresh_ui_config()
             self.result_overlay.set_keep_on_top(self.config.keep_on_top)

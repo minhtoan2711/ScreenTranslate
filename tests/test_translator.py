@@ -1,7 +1,10 @@
-"""Unit tests for translator.base and translator.argos_engine."""
+"""Unit tests for translator.base, OnlineTranslator, and optional ArgosTranslator."""
+
+from unittest.mock import MagicMock
 
 from translator.argos_engine import ArgosTranslator
 from translator.base import should_skip_translation
+from translator.online_engine import OnlineTranslator
 
 
 class _FakeLang:
@@ -35,6 +38,30 @@ def test_should_skip_translation():
     assert should_skip_translation("https://example.com/a") is True
     assert should_skip_translation("Total: 500") is False
     assert should_skip_translation("Xin chào") is False
+
+
+def test_online_translator_parses_response_and_caches():
+    fake_resp = MagicMock()
+    fake_resp.raise_for_status.return_value = None
+    fake_resp.json.return_value = [
+        [["Xin chào ", "Hello ", None, None], ["thế giới", "world", None, None]],
+        None,
+        "en",
+    ]
+    fake_get = MagicMock(return_value=fake_resp)
+
+    tr = OnlineTranslator(cache_size=32, http_get=fake_get)
+    assert tr.is_ready("en", "vi") is True
+
+    out1 = tr.translate("Hello world", "en", "vi")
+    out2 = tr.translate("Hello world", "en", "vi")
+    assert out1 == "Xin chào thế giới"
+    assert out2 == out1
+    assert fake_get.call_count == 1
+
+    # Pure numbers are skipped without HTTP call
+    assert tr.translate("2026-12-31", "en", "vi") == "2026-12-31"
+    assert fake_get.call_count == 1
 
 
 def test_argos_translator_uses_lru_cache_and_skips_numbers():

@@ -1,4 +1,4 @@
-"""Unit tests for lightweight PaddleOCR-only engine and ReadInvoiceOcrClient."""
+"""Unit tests for RapidOCR ONNX engine and ReadInvoiceOcrClient."""
 
 from unittest.mock import MagicMock, patch
 
@@ -8,43 +8,44 @@ from ocr.engine import EmbeddedOcrEngine
 from ocr.readinvoice_client import ReadInvoiceOcrClient
 
 
-class _FakePaddleModel:
+class _FakeRapidOcr:
     def __init__(self, entries):
         self._entries = entries
 
-    def ocr(self, _img, det=True, rec=True, cls=False):
-        return [self._entries]
+    def __call__(self, _img):
+        return self._entries, [0.05]
 
 
-def test_embedded_engine_routes_en_and_vi_paddle_models():
+def test_embedded_engine_runs_rapidocr_onnx_and_preserves_bbox():
     box1 = [[10, 10], [100, 10], [100, 30], [10, 30]]
-    loaded_langs = []
+    box2 = [[10, 55], [160, 55], [160, 75], [10, 75]]
+    calls = 0
 
-    def _loader(lang: str):
-        loaded_langs.append(lang)
-        if lang == "vi":
-            return _FakePaddleModel([[box1, ("Xin chào thế giới", 0.94)]])
-        return _FakePaddleModel([[box1, ("Press Enter to start", 0.98)]])
+    def _loader():
+        nonlocal calls
+        calls += 1
+        return _FakeRapidOcr(
+            [
+                [box1, "Press Enter", 0.98],
+                [box2, "to start game", 0.95],
+            ]
+        )
 
-    engine = EmbeddedOcrEngine(upscale_min_width=0, paddle_loader=_loader)
+    engine = EmbeddedOcrEngine(upscale_min_width=0, rapidocr_loader=_loader)
     img = Image.new("RGB", (400, 200), color="white")
 
-    en_res = engine.extract_lines(img, lang="en")
-    assert en_res.has_bboxes is True
-    assert en_res.raw_text == "Press Enter to start"
-    assert en_res.lines[0].bbox == (10, 10, 100, 30)
-    assert en_res.lines[0].confidence == 0.98
-    assert en_res.engine == "PaddleOCR (EN)"
+    res = engine.extract_lines(img, lang="en")
+    assert res.has_bboxes is True
+    assert res.engine == "PP-OCR ONNX"
+    assert len(res.lines) == 2
+    assert res.lines[0].text == "Press Enter"
+    assert res.lines[0].bbox == (10, 10, 100, 30)
+    assert res.lines[0].confidence == 0.98
+    assert res.lines[1].text == "to start game"
 
-    vi_res = engine.extract_lines(img, lang="vi")
-    assert vi_res.has_bboxes is True
-    assert vi_res.raw_text == "Xin chào thế giới"
-    assert vi_res.lines[0].confidence == 0.94
-    assert vi_res.engine == "PaddleOCR (VI)"
-
-    # Lazy loading caches per language
-    engine.extract_lines(img, lang="en")
-    assert loaded_langs == ["en", "vi"]
+    # Lazy singleton reuse
+    engine.extract_lines(img, lang="vi")
+    assert calls == 1
 
 
 def test_readinvoice_client_health_and_ocr():

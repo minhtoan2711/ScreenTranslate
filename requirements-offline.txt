@@ -1,0 +1,3 @@
+# Optional offline translation plugin (install only if you need 100% offline translation)
+# Note: argostranslate pulls in PyTorch (torch), which is large on disk.
+argostranslate>=1.9.6

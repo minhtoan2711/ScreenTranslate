@@ -76,8 +76,7 @@ class OcrTranslateWorker(QThread):
                 "Không thấy ReadInvoice server — tự chuyển về OCR nội bộ..."
             )
 
-        label = f"PaddleOCR ({src_lang.upper()})"
-        self.status.emit(f"Đang nhận diện văn bản bằng {label}...")
+        self.status.emit("Đang nhận diện văn bản bằng PP-OCR ONNX...")
         return self.embedded_engine.extract_lines(self.image, lang=src_lang)
 
     def run(self) -> None:
@@ -102,7 +101,7 @@ class OcrTranslateWorker(QThread):
                 return
 
             self.status.emit(
-                f"Đang dịch offline ({src_lang.upper()} → {dst_lang.upper()})..."
+                f"Đang dịch ({src_lang.upper()} → {dst_lang.upper()})..."
             )
             originals = [l.text for l in ocr_result.lines]
             translated_texts = self.translator.translate_lines(
