@@ -1,0 +1,94 @@
+"""Settings dialog for ScreenTranslate."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+from PyQt6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QFormLayout,
+    QLineEdit,
+    QSpinBox,
+)
+
+from app.config import AppConfig
+
+
+class SettingsDialog(QDialog):
+    """Configures direction, display mode, OCR backend, server URL, and hotkeys."""
+
+    def __init__(self, config: AppConfig, parent=None) -> None:
+        super().__init__(parent)
+        self._base_config = config
+        self.setWindowTitle("ScreenTranslate — Cài đặt")
+        self.setMinimumWidth(420)
+
+        form = QFormLayout(self)
+
+        self.direction_combo = QComboBox()
+        self.direction_combo.addItem("English → Tiếng Việt (EN → VI)", "en-vi")
+        self.direction_combo.addItem("Tiếng Việt → English (VI → EN)", "vi-en")
+        self.direction_combo.setCurrentIndex(
+            0 if config.direction == "en-vi" else 1
+        )
+        form.addRow("Hướng dịch:", self.direction_combo)
+
+        self.mode_combo = QComboBox()
+        self.mode_combo.addItem("Overlay (dịch đè lên ảnh)", "overlay")
+        self.mode_combo.addItem("Popup (Gốc | Bản dịch)", "popup")
+        self.mode_combo.setCurrentIndex(
+            0 if config.display_mode == "overlay" else 1
+        )
+        form.addRow("Chế độ hiển thị:", self.mode_combo)
+
+        self.ocr_combo = QComboBox()
+        self.ocr_combo.addItem("OCR nội bộ (PaddleOCR + VietOCR)", "embedded")
+        self.ocr_combo.addItem(
+            "Server ReadInvoice-Offline (127.0.0.1:8765)", "readinvoice_server"
+        )
+        self.ocr_combo.setCurrentIndex(
+            0 if config.ocr_backend == "embedded" else 1
+        )
+        form.addRow("Nguồn OCR:", self.ocr_combo)
+
+        self.server_url_edit = QLineEdit(config.readinvoice_server_url)
+        form.addRow("URL ReadInvoice server:", self.server_url_edit)
+
+        self.hotkey_snip_edit = QLineEdit(config.hotkey_snip)
+        form.addRow("Phím tắt chụp:", self.hotkey_snip_edit)
+
+        self.hotkey_swap_edit = QLineEdit(config.hotkey_swap)
+        form.addRow("Phím tắt đảo EN↔VI:", self.hotkey_swap_edit)
+
+        self.upscale_spin = QSpinBox()
+        self.upscale_spin.setRange(0, 4000)
+        self.upscale_spin.setSingleStep(100)
+        self.upscale_spin.setValue(config.upscale_min_width)
+        form.addRow("Upscale nếu ảnh nhỏ hơn (px):", self.upscale_spin)
+
+        self.keep_on_top_chk = QCheckBox("Luôn giữ cửa sổ kết quả trên cùng")
+        self.keep_on_top_chk.setChecked(config.keep_on_top)
+        form.addRow("", self.keep_on_top_chk)
+
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
+        )
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        form.addRow(buttons)
+
+    def to_config(self) -> AppConfig:
+        return replace(
+            self._base_config,
+            direction=self.direction_combo.currentData(),
+            display_mode=self.mode_combo.currentData(),
+            ocr_backend=self.ocr_combo.currentData(),
+            readinvoice_server_url=self.server_url_edit.text().strip(),
+            hotkey_snip=self.hotkey_snip_edit.text().strip() or "<ctrl>+<shift>+q",
+            hotkey_swap=self.hotkey_swap_edit.text().strip() or "<ctrl>+<shift>+s",
+            upscale_min_width=self.upscale_spin.value(),
+            keep_on_top=self.keep_on_top_chk.isChecked(),
+        ).normalized()
