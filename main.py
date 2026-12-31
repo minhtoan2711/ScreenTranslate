@@ -1,4 +1,4 @@
-"""Entrypoint for the ScreenTranslate desktop app."""
+"""Entrypoint for the ScreenTranslate Windows desktop app (EN -> VI)."""
 
 from __future__ import annotations
 
@@ -16,8 +16,8 @@ def main() -> int:
 
     controller = AppController(app)
     controller.tray.notify(
-        "ScreenTranslate đã sẵn sàng",
-        f"Chọn vùng cố định trên thanh công cụ, rồi nhấn {controller.config.hotkey_quick_translate} để dịch nhanh ({controller.config.direction_label()}).",
+        "ScreenTranslate sẵn sàng (EN → VI)",
+        "Ctrl+Shift+D: Dịch theo vùng cố định · Ctrl+Shift+Q: Dịch nhanh",
     )
     return app.exec()
 

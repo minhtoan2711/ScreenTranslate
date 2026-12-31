@@ -1,4 +1,4 @@
-"""Configuration management for ScreenTranslate."""
+"""Configuration management for ScreenTranslate (Windows EN -> VI)."""
 
 from __future__ import annotations
 
@@ -10,26 +10,23 @@ from typing import List, Optional, Tuple
 DEFAULT_CONFIG_DIR = Path.home() / ".screentranslate"
 DEFAULT_CONFIG_PATH = DEFAULT_CONFIG_DIR / "config.json"
 
-VALID_DIRECTIONS = ("en-vi", "vi-en")
-VALID_DISPLAY_MODES = ("overlay", "popup")
-VALID_OCR_BACKENDS = ("embedded", "readinvoice_server")
-VALID_TRANSLATOR_BACKENDS = ("online", "argos_offline")
+VALID_OCR_BACKENDS = ("auto", "rapidocr", "readinvoice_server")
+VALID_TRANSLATOR_BACKENDS = ("edge", "google")
 
 
 @dataclass
 class AppConfig:
-    """User-configurable settings persisted to JSON."""
+    """Minimal, clean configuration persisted to JSON."""
 
     direction: str = "en-vi"
-    display_mode: str = "popup"
-    ocr_backend: str = "embedded"
-    translator_backend: str = "online"
+    ocr_backend: str = "auto"
+    translator_backend: str = "edge"
     readinvoice_server_url: str = "http://127.0.0.1:8765"
-    hotkey_snip: str = "<ctrl>+<shift>+q"
-    hotkey_quick_translate: str = "<ctrl>+<shift>+d"
-    hotkey_swap: str = "<ctrl>+<shift>+s"
+    hotkey_fixed: str = "<ctrl>+<shift>+d"
+    hotkey_reselect: str = "<ctrl>+<shift>+s"
+    hotkey_quick: str = "<ctrl>+<shift>+q"
     saved_region: Optional[List[int]] = None  # [left, top, width, height]
-    show_floating_toolbar: bool = True
+    show_original_text: bool = True
     merge_paragraphs: bool = True
     upscale_min_width: int = 0
     keep_on_top: bool = True
@@ -37,23 +34,18 @@ class AppConfig:
 
     def normalized(self) -> "AppConfig":
         """Clamp invalid values back to safe defaults."""
-        if self.direction not in VALID_DIRECTIONS:
-            self.direction = "en-vi"
-        if self.display_mode not in VALID_DISPLAY_MODES:
-            self.display_mode = "popup"
+        self.direction = "en-vi"
         if self.ocr_backend not in VALID_OCR_BACKENDS:
-            self.ocr_backend = "embedded"
+            self.ocr_backend = "auto"
         if self.translator_backend not in VALID_TRANSLATOR_BACKENDS:
-            self.translator_backend = "online"
+            self.translator_backend = "edge"
         if not isinstance(self.upscale_min_width, int) or self.upscale_min_width < 0:
             self.upscale_min_width = 0
         if not isinstance(self.cache_size, int) or self.cache_size < 16:
             self.cache_size = 512
-        self.hotkey_snip = (self.hotkey_snip or "<ctrl>+<shift>+q").strip()
-        self.hotkey_quick_translate = (
-            self.hotkey_quick_translate or "<ctrl>+<shift>+d"
-        ).strip()
-        self.hotkey_swap = (self.hotkey_swap or "<ctrl>+<shift>+s").strip()
+        self.hotkey_fixed = (self.hotkey_fixed or "<ctrl>+<shift>+d").strip()
+        self.hotkey_reselect = (self.hotkey_reselect or "<ctrl>+<shift>+s").strip()
+        self.hotkey_quick = (self.hotkey_quick or "<ctrl>+<shift>+q").strip()
         self.readinvoice_server_url = (
             self.readinvoice_server_url or "http://127.0.0.1:8765"
         ).rstrip("/")
@@ -82,20 +74,6 @@ class AppConfig:
                 int(self.saved_region[3]),
             )
         return None
-
-    def lang_pair(self) -> Tuple[str, str]:
-        """Return (source_lang, target_lang) for the current direction."""
-        src, dst = self.direction.split("-", 1)
-        return src, dst
-
-    def swap_direction(self) -> str:
-        """Toggle translation direction between EN->VI and VI->EN."""
-        self.direction = "vi-en" if self.direction == "en-vi" else "en-vi"
-        return self.direction
-
-    def direction_label(self) -> str:
-        """Human-readable label for UI badges and tray items."""
-        return "EN → VI" if self.direction == "en-vi" else "VI → EN"
 
 
 def load_config(path: Path | None = None) -> AppConfig:

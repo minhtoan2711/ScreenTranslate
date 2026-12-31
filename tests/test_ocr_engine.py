@@ -1,10 +1,11 @@
-"""Unit tests for RapidOCR ONNX engine and ReadInvoiceOcrClient."""
+"""Unit tests for tiered Windows OCR + RapidOCR ONNX fallback and ReadInvoice client."""
 
 from unittest.mock import MagicMock, patch
 
 from PIL import Image
 
 from ocr.engine import EmbeddedOcrEngine
+from ocr.geometry import OcrLine
 from ocr.readinvoice_client import ReadInvoiceOcrClient
 
 
@@ -12,40 +13,57 @@ class _FakeRapidOcr:
     def __init__(self, entries):
         self._entries = entries
 
-    def __call__(self, _img):
+    def __call__(self, _img, use_cls=False):
         return self._entries, [0.05]
 
 
-def test_embedded_engine_runs_rapidocr_onnx_and_preserves_bbox():
-    box1 = [[10, 10], [100, 10], [100, 30], [10, 30]]
-    box2 = [[10, 55], [160, 55], [160, 75], [10, 75]]
-    calls = 0
+def test_auto_prefers_windows_ocr_when_available():
+    win_called = 0
+    rapid_called = 0
 
-    def _loader():
-        nonlocal calls
-        calls += 1
-        return _FakeRapidOcr(
-            [
-                [box1, "Press Enter", 0.98],
-                [box2, "to start game", 0.95],
-            ]
-        )
+    def _win_run(_img, _lang):
+        nonlocal win_called
+        win_called += 1
+        return ([OcrLine("Hello world", (5, 5, 120, 28), 1.0)], "Hello world", 0.03)
 
-    engine = EmbeddedOcrEngine(upscale_min_width=0, rapidocr_loader=_loader)
-    img = Image.new("RGB", (400, 200), color="white")
+    def _rapid_loader():
+        nonlocal rapid_called
+        rapid_called += 1
+        return _FakeRapidOcr([])
 
+    engine = EmbeddedOcrEngine(
+        backend="auto",
+        win_ocr_checker=lambda: True,
+        win_ocr_runner=_win_run,
+        rapidocr_loader=_rapid_loader,
+    )
+    img = Image.new("RGB", (300, 100), color="white")
     res = engine.extract_lines(img, lang="en")
-    assert res.has_bboxes is True
-    assert res.engine == "PP-OCR ONNX"
-    assert len(res.lines) == 2
-    assert res.lines[0].text == "Press Enter"
-    assert res.lines[0].bbox == (10, 10, 100, 30)
-    assert res.lines[0].confidence == 0.98
-    assert res.lines[1].text == "to start game"
 
-    # Lazy singleton reuse
-    engine.extract_lines(img, lang="vi")
-    assert calls == 1
+    assert res.engine == "Windows OCR"
+    assert res.raw_text == "Hello world"
+    assert win_called == 1
+    assert rapid_called == 0
+
+
+def test_auto_falls_back_to_rapidocr_when_windows_ocr_fails():
+    box1 = [[10, 10], [100, 10], [100, 30], [10, 30]]
+
+    def _win_fail(_img, _lang):
+        raise RuntimeError("English OCR pack missing")
+
+    engine = EmbeddedOcrEngine(
+        backend="auto",
+        win_ocr_checker=lambda: True,
+        win_ocr_runner=_win_fail,
+        rapidocr_loader=lambda: _FakeRapidOcr([[box1, "Press Enter", 0.98]]),
+    )
+    img = Image.new("RGB", (300, 100), color="white")
+    res = engine.extract_lines(img, lang="en")
+
+    assert res.engine == "PP-OCR ONNX"
+    assert res.raw_text == "Press Enter"
+    assert res.lines[0].bbox == (10, 10, 100, 30)
 
 
 def test_readinvoice_client_health_and_ocr():

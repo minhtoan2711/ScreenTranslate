@@ -96,3 +96,42 @@ def test_argos_translator_uses_lru_cache_and_skips_numbers():
     lines = tr.translate_lines(["100,000", "Hello", "World"], "en", "vi")
     assert lines == ["100,000", "[en->vi] Hello", "[en->vi] World"]
     assert fake.calls == 2
+
+
+def test_edge_translator_caches_token_and_batches():
+    from translator.edge_engine import EdgeTranslator
+
+    auth_resp = MagicMock(text="fake-token")
+    auth_resp.raise_for_status.return_value = None
+    fake_get = MagicMock(return_value=auth_resp)
+
+    post_resp = MagicMock(status_code=200)
+    post_resp.raise_for_status.return_value = None
+    post_resp.json.return_value = [
+        {"translations": [{"text": "Xin chào\n<<<STSEP>>>\nTạm biệt"}]}
+    ]
+    fake_post = MagicMock(return_value=post_resp)
+
+    fallback = MagicMock()
+    tr = EdgeTranslator(
+        http_get=fake_get, http_post=fake_post, fallback=fallback
+    )
+    out = tr.translate_lines(["Hello", "Goodbye"], "en", "vi")
+    assert out == ["Xin chào", "Tạm biệt"]
+    assert tr.last_engine_name == "Edge"
+    assert fake_get.call_count == 1
+    assert fake_post.call_count == 1
+    assert fallback.translate_lines.call_count == 0
+
+
+def test_edge_translator_falls_back_to_google_on_error():
+    from translator.edge_engine import EdgeTranslator
+
+    fake_get = MagicMock(side_effect=RuntimeError("network error"))
+    fallback = MagicMock()
+    fallback.translate.return_value = "Xin chào (Google)"
+
+    tr = EdgeTranslator(http_get=fake_get, fallback=fallback)
+    out = tr.translate("Hello", "en", "vi")
+    assert out == "Xin chào (Google)"
+    assert tr.last_engine_name == "Google"

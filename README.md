@@ -1,30 +1,23 @@
-# ScreenTranslate (Siêu nhẹ • PP-OCR ONNX • Dịch Game)
+# ScreenTranslate (Windows • EN → VI • Siêu nhẹ & Nhanh)
 
-Ứng dụng desktop (Python / PyQt6) dịch văn bản bằng **chụp ảnh màn hình** và **dịch game bằng vùng cố định**, sử dụng **RapidOCR (PP-OCR chạy trên ONNX Runtime, ~20 MB)** — **không cần `PyTorch` hay `PaddlePaddle`**, kèm **dịch online miễn phí (`Google Translate`, 0 MB)**.
+Ứng dụng dịch màn hình tối giản cho Windows (**chỉ 1 chiều cố định `EN → VI`**):
+- **Menu khay hệ thống 4 mục:**
+  1. **`Dịch theo vùng cố định (Ctrl+Shift+D)`**: mở thanh nổi → chọn vùng cố định → kết quả hiển thị ngay dưới thanh nổi. Bấm lại `Ctrl+Shift+D` để dịch lại đúng vùng đó (tự trả `0ms` nếu chữ trong vùng chưa đổi).
+  2. **`Dịch nhanh (Ctrl+Shift+Q)`**: chụp dịch 1 lần vào thẻ Dark Mode nổi.
+  3. **`Cài đặt...`**
+  4. **`Thoát`**
+- **Thanh công cụ nổi hợp nhất:** `⌖ Vùng (Ctrl+Shift+S)` | `▶ Dịch (Ctrl+Shift+D)` | **`Gốc`** (bật/tắt văn bản gốc) | **`Viền`** (bật/tắt khung nét đứt) | **`Copy`** | **`✕`** (đóng cả thanh nổi lẫn vùng cố định).
 
-## Tính năng chính
-- **Siêu nhẹ & không lỗi `torch/shm.dll`:**
-  - OCR: **RapidOCR ONNX** (`PP-OCR` dạng `.onnx` ~20 MB, chạy CPU nhanh, giữ tọa độ `bbox` để vẽ Overlay).
-  - Dịch thuật mặc định: **Google Translate online** (0 MB, không cần API key, kèm cache LRU).
-  - Tùy chọn nâng cao trong Cài đặt: kết nối server `ReadInvoice-Offline` (`http://127.0.0.1:8765`), hoặc cài `requirements-offline.txt` nếu muốn dùng **Argos Translate** offline.
-- **Chế độ Dịch Game (Thanh công cụ nổi + Vùng dịch cố định):**
-  - Thanh công cụ nổi (`⋮⋮ ST`): **`Chọn vùng`**, **`Dịch ngay`**, **`Khung`** (hiện/ẩn viền nét đứt xuyên chuột), **`EN → VI / VI → EN`**, **`⚙ Cài đặt`**.
-  - Chọn vùng phụ đề game **1 lần**, sau đó bấm **`Ctrl+Shift+D`** để dịch ngay — **không cần chọn lại vùng**.
-- **Phím tắt toàn cục:**
-  - `Ctrl+Shift+D`: dịch nhanh **vùng đã lưu** (chế độ game).
-  - `Ctrl+Shift+Q`: kéo chọn chụp 1 vùng mới bất kỳ.
-  - `Ctrl+Shift+S`: đảo nhanh hướng dịch **`EN → VI`** ↔ **`VI → EN`**.
-- **Hai chế độ hiển thị:** **Overlay** (dịch đè lên ảnh, hover xem bản gốc) và **Popup song song** (`Gốc | Bản dịch`).
+## Tốc độ & Độ bền
+- **OCR 2 tầng:** mặc định **`Windows.Media.Ocr`** (~20–60 ms, 0 MB), tự động dự phòng **`RapidOCR ONNX`** (`use_cls=False`) khi máy thiếu gói ngôn ngữ Windows OCR hoặc gặp font game cách điệu.
+- **Dịch 2 tầng:** ưu tiên **`Microsoft Edge Translator`** (batch 1 request + cache token + keep-alive), tự động dự phòng **`Google Translate`** khi Edge lỗi/429.
+- **Gộp dòng thành đoạn** trước khi dịch cho ngữ cảnh tiếng Việt tự nhiên.
 
-## Cách chạy nhanh
-- **Windows:** nhấp đúp `run.bat` *(yêu cầu Python 3.9–3.11 đã tick `Add Python to PATH`)*.
-- **Linux / macOS:**
-  ```bash
-  chmod +x run.sh
-  ./run.sh
-  ```
+## Cài đặt / Tải EXE
+- Tải **`ScreenTranslate-Windows.zip`** mới nhất từ trang **Releases** (`latest`), giải nén và chạy **`ScreenTranslate.exe`** (không cần cài Python).
+- Hoặc chạy từ mã nguồn: nhấp đúp `run.bat` (Windows) hoặc `./run.sh` (Linux/macOS).
 
-## Chạy kiểm thử đơn vị (Unit Tests)
+## Kiểm thử đơn vị
 ```bash
-pytest -v
+python -m pytest -v
 ```

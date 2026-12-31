@@ -8,31 +8,31 @@ from pynput import keyboard
 
 
 class GlobalHotkeyManager:
-    """Registers global hotkeys for snipping, quick game translation, and EN<->VI swap."""
+    """Registers global hotkeys for fixed-region translate, re-select, and quick snip."""
 
     def __init__(
         self,
-        hotkey_snip: str,
-        hotkey_quick_translate: str,
-        hotkey_swap: str,
-        on_snip: Callable[[], None],
-        on_quick_translate: Callable[[], None],
-        on_swap: Callable[[], None],
+        hotkey_fixed: str,
+        hotkey_reselect: str,
+        hotkey_quick: str,
+        on_fixed: Callable[[], None],
+        on_reselect: Callable[[], None],
+        on_quick: Callable[[], None],
     ) -> None:
-        self.hotkey_snip = hotkey_snip
-        self.hotkey_quick_translate = hotkey_quick_translate
-        self.hotkey_swap = hotkey_swap
-        self.on_snip = on_snip
-        self.on_quick_translate = on_quick_translate
-        self.on_swap = on_swap
+        self.hotkey_fixed = hotkey_fixed
+        self.hotkey_reselect = hotkey_reselect
+        self.hotkey_quick = hotkey_quick
+        self.on_fixed = on_fixed
+        self.on_reselect = on_reselect
+        self.on_quick = on_quick
         self._listener: Optional[keyboard.GlobalHotKeys] = None
 
     def start(self) -> None:
         self.stop()
         mapping = {
-            self.hotkey_snip: self.on_snip,
-            self.hotkey_quick_translate: self.on_quick_translate,
-            self.hotkey_swap: self.on_swap,
+            self.hotkey_fixed: self.on_fixed,
+            self.hotkey_reselect: self.on_reselect,
+            self.hotkey_quick: self.on_quick,
         }
         self._listener = keyboard.GlobalHotKeys(mapping)
         self._listener.daemon = True
@@ -40,13 +40,13 @@ class GlobalHotkeyManager:
 
     def update(
         self,
-        hotkey_snip: str,
-        hotkey_quick_translate: str,
-        hotkey_swap: str,
+        hotkey_fixed: str,
+        hotkey_reselect: str,
+        hotkey_quick: str,
     ) -> None:
-        self.hotkey_snip = hotkey_snip
-        self.hotkey_quick_translate = hotkey_quick_translate
-        self.hotkey_swap = hotkey_swap
+        self.hotkey_fixed = hotkey_fixed
+        self.hotkey_reselect = hotkey_reselect
+        self.hotkey_quick = hotkey_quick
         self.start()
 
     def stop(self) -> None:

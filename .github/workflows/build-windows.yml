@@ -36,7 +36,9 @@ jobs:
             --collect-data rapidocr_onnxruntime `
             --collect-data onnxruntime `
             --collect-binaries onnxruntime `
+            --collect-all winocr `
             --hidden-import rapidocr_onnxruntime `
+            --hidden-import winocr `
             --hidden-import pynput.keyboard._win32 `
             --hidden-import pynput.mouse._win32 `
             main.py
@@ -57,7 +59,7 @@ jobs:
         with:
           tag_name: latest
           name: ScreenTranslate Windows (EXE)
-          body: "Ban dong goi Windows (.exe) sieu nhe — PP-OCR ONNX + Google Translate online + che do Dich Game. Giai nen ScreenTranslate-Windows.zip va mo ScreenTranslate.exe (khong can cai Python)."
+          body: "Ban Windows (.exe) toi gian EN -> VI: Windows OCR (~30ms) + du phong PP-OCR ONNX, dich Edge + du phong Google, Dich theo vung co dinh (Ctrl+Shift+D/S) & Dich nhanh (Ctrl+Shift+Q)."
           files: ScreenTranslate-Windows.zip
           make_latest: "true"
         env:

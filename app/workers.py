@@ -1,7 +1,8 @@
-"""Background QThread worker for OCR + fast batched translation."""
+"""Background QThread worker for fast OCR + batched translation + image hashing."""
 
 from __future__ import annotations
 
+import hashlib
 import time
 from dataclasses import dataclass
 from typing import List, Optional, Tuple
@@ -15,10 +16,14 @@ from ocr.readinvoice_client import ReadInvoiceOcrClient
 from translator.base import TranslatorBase
 
 
+def image_signature(image: Image.Image) -> str:
+    """Compute a very fast perceptual MD5 hash from a 64x32 grayscale thumbnail."""
+    thumb = image.convert("L").resize((64, 32), Image.Resampling.NEAREST)
+    return hashlib.md5(thumb.tobytes()).hexdigest()
+
+
 @dataclass
 class TranslatedLine:
-    """Single OCR line paired with its translated text."""
-
     original: str
     translated: str
     bbox: Tuple[int, int, int, int]
@@ -27,22 +32,22 @@ class TranslatedLine:
 
 @dataclass
 class PipelineResult:
-    """Combined OCR + translation output passed to Popup or Overlay UI."""
+    """Combined OCR + translation output."""
 
     image: Image.Image
     screen_rect: Optional[Tuple[int, int, int, int]]
-    direction: str
+    mode: str  # "fixed" | "quick"
     lines: List[TranslatedLine]
     raw_original: str
     raw_translated: str
-    engine: str
+    ocr_engine: str
+    translator_engine: str
     elapsed_sec: float
-    has_bboxes: bool
-    merged_paragraphs: bool = True
+    image_hash: str = ""
 
 
 class OcrTranslateWorker(QThread):
-    """Runs OCR extraction and batched translation in a background thread."""
+    """Runs OCR extraction and batched translation off the Qt main thread."""
 
     status = pyqtSignal(str)
     finished_ok = pyqtSignal(object)  # PipelineResult
@@ -51,111 +56,96 @@ class OcrTranslateWorker(QThread):
     def __init__(
         self,
         image: Image.Image,
-        direction: str,
+        mode: str,
         ocr_backend: str,
         readinvoice_server_url: str,
         embedded_engine: EmbeddedOcrEngine,
         translator: TranslatorBase,
         screen_rect: Optional[Tuple[int, int, int, int]] = None,
         merge_paragraphs: bool = True,
-        display_mode: str = "popup",
+        img_hash: str = "",
         parent=None,
     ) -> None:
         super().__init__(parent)
         self.image = image
-        self.direction = direction
+        self.mode = mode
         self.ocr_backend = ocr_backend
         self.readinvoice_server_url = readinvoice_server_url
         self.embedded_engine = embedded_engine
         self.translator = translator
         self.screen_rect = screen_rect
         self.merge_paragraphs = merge_paragraphs
-        self.display_mode = display_mode
+        self.img_hash = img_hash
 
-    def _run_ocr(self, src_lang: str) -> OcrResult:
+    def _run_ocr(self) -> OcrResult:
         if self.ocr_backend == "readinvoice_server":
             client = ReadInvoiceOcrClient(self.readinvoice_server_url)
             if client.health_check():
-                self.status.emit("Đang đọc chữ qua ReadInvoice server...")
-                return client.extract_lines(self.image, lang=src_lang)
-            self.status.emit("Không thấy ReadInvoice server — dùng PP-OCR ONNX...")
-
-        self.status.emit("Đang đọc chữ (PP-OCR ONNX)...")
-        return self.embedded_engine.extract_lines(self.image, lang=src_lang)
+                self.status.emit("Đang đọc chữ (ReadInvoice)...")
+                return client.extract_lines(self.image, lang="en")
+            self.status.emit("Đang đọc chữ...")
+        else:
+            self.status.emit("Đang đọc chữ...")
+        return self.embedded_engine.extract_lines(self.image, lang="en")
 
     def run(self) -> None:
         t0 = time.time()
         try:
-            src_lang, dst_lang = self.direction.split("-", 1)
-            ocr_result = self._run_ocr(src_lang)
-
+            ocr_result = self._run_ocr()
             if not ocr_result.lines:
                 self.finished_ok.emit(
                     PipelineResult(
                         image=self.image,
                         screen_rect=self.screen_rect,
-                        direction=self.direction,
+                        mode=self.mode,
                         lines=[],
                         raw_original="",
                         raw_translated="",
-                        engine=ocr_result.engine,
+                        ocr_engine=ocr_result.engine,
+                        translator_engine="—",
                         elapsed_sec=round(time.time() - t0, 2),
-                        has_bboxes=ocr_result.has_bboxes,
-                        merged_paragraphs=self.merge_paragraphs,
+                        image_hash=self.img_hash,
                     )
                 )
                 return
 
-            self.status.emit(
-                f"Đang dịch ({src_lang.upper()} → {dst_lang.upper()})..."
-            )
+            self.status.emit("Đang dịch...")
             originals = [l.text for l in ocr_result.lines]
-
-            if self.display_mode == "popup" and self.merge_paragraphs:
-                # Merge soft-wrapped lines into paragraphs for accurate context + 1 HTTP call
-                paragraphs = merge_lines_into_paragraphs(originals)
-                tr_paragraphs = self.translator.translate_lines(
-                    paragraphs, source=src_lang, target=dst_lang
-                )
-                raw_original = "\n\n".join(paragraphs)
-                raw_translated = "\n\n".join(tr_paragraphs)
-                paired = [
-                    TranslatedLine(
-                        original=line.text,
-                        translated=tr_paragraphs[0] if idx == 0 and tr_paragraphs else "",
-                        bbox=line.bbox,
-                        confidence=line.confidence,
-                    )
-                    for idx, line in enumerate(ocr_result.lines)
-                ]
+            if self.merge_paragraphs:
+                units = merge_lines_into_paragraphs(originals)
+                sep = "\n\n"
             else:
-                translated_texts = self.translator.translate_lines(
-                    originals, source=src_lang, target=dst_lang
-                )
-                raw_original = ocr_result.raw_text
-                raw_translated = "\n".join(translated_texts)
-                paired = [
-                    TranslatedLine(
-                        original=line.text,
-                        translated=tr_text,
-                        bbox=line.bbox,
-                        confidence=line.confidence,
-                    )
-                    for line, tr_text in zip(ocr_result.lines, translated_texts)
-                ]
+                units = originals
+                sep = "\n"
 
+            tr_units = self.translator.translate_lines(
+                units, source="en", target="vi"
+            )
+            tr_engine = getattr(self.translator, "last_engine_name", "Google")
+            raw_original = sep.join(units)
+            raw_translated = sep.join(tr_units)
+
+            paired = [
+                TranslatedLine(
+                    original=line.text,
+                    translated=tr_units[0] if idx == 0 and tr_units else "",
+                    bbox=line.bbox,
+                    confidence=line.confidence,
+                )
+                for idx, line in enumerate(ocr_result.lines)
+            ]
             self.finished_ok.emit(
                 PipelineResult(
                     image=self.image,
                     screen_rect=self.screen_rect,
-                    direction=self.direction,
+                    mode=self.mode,
                     lines=paired,
                     raw_original=raw_original,
                     raw_translated=raw_translated,
-                    engine=ocr_result.engine,
+                    ocr_engine=ocr_result.engine,
+                    translator_engine=tr_engine,
                     elapsed_sec=round(time.time() - t0, 2),
-                    has_bboxes=ocr_result.has_bboxes,
-                    merged_paragraphs=self.merge_paragraphs,
+                    image_hash=self.img_hash,
                 )
             )
         except Exception as exc:
