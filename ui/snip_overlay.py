@@ -17,6 +17,7 @@ class SnipOverlay(QWidget):
         self._origin: QPoint | None = None
         self._current: QPoint | None = None
         self._direction_label = "EN → VI"
+        self._hint: str | None = None
 
         self.setWindowFlags(
             Qt.WindowType.FramelessWindowHint
@@ -27,8 +28,9 @@ class SnipOverlay(QWidget):
         self.setCursor(Qt.CursorShape.CrossCursor)
         self.setMouseTracking(True)
 
-    def begin(self, direction_label: str) -> None:
+    def begin(self, direction_label: str, hint: str | None = None) -> None:
         self._direction_label = direction_label
+        self._hint = hint
         self._origin = None
         self._current = None
 
@@ -117,7 +119,10 @@ class SnipOverlay(QWidget):
             painter.setPen(QColor("#f8fafc"))
             painter.drawText(badge, Qt.AlignmentFlag.AlignCenter, badge_text)
         else:
-            hint = f"Kéo chuột chọn vùng cần dịch ({self._direction_label}) • Esc để hủy"
+            hint = (
+                self._hint
+                or f"Kéo chuột chọn vùng cần dịch ({self._direction_label}) • Esc để hủy"
+            )
             painter.setFont(QFont("Sans Serif", 11, QFont.Weight.DemiBold))
             metrics = painter.fontMetrics()
             tw = metrics.horizontalAdvance(hint) + 28

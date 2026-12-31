@@ -10,7 +10,7 @@ fi
 source .venv/bin/activate
 
 if [ ! -f ".venv/.installed" ]; then
-  echo "[2/4] Cài đặt thư viện (PyQt6 + PaddleOCR + VietOCR + Argos Translate)..."
+  echo "[2/4] Cài đặt thư viện nhẹ (PyQt6 + PaddleOCR + Argos Translate)..."
   python -m pip install --upgrade pip
   pip install -r requirements.txt
   echo ok > .venv/.installed

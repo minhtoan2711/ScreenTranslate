@@ -17,7 +17,7 @@ def main() -> int:
     controller = AppController(app)
     controller.tray.notify(
         "ScreenTranslate đã sẵn sàng",
-        f"Nhấn {controller.config.hotkey_snip} để chụp & dịch ({controller.config.direction_label()}).",
+        f"Chọn vùng cố định trên thanh công cụ, rồi nhấn {controller.config.hotkey_quick_translate} để dịch nhanh ({controller.config.direction_label()}).",
     )
     return app.exec()
 

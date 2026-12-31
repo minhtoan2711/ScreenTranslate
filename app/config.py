@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Tuple
+from typing import List, Optional, Tuple
 
 DEFAULT_CONFIG_DIR = Path.home() / ".screentranslate"
 DEFAULT_CONFIG_PATH = DEFAULT_CONFIG_DIR / "config.json"
@@ -24,7 +24,10 @@ class AppConfig:
     ocr_backend: str = "embedded"
     readinvoice_server_url: str = "http://127.0.0.1:8765"
     hotkey_snip: str = "<ctrl>+<shift>+q"
+    hotkey_quick_translate: str = "<ctrl>+<shift>+d"
     hotkey_swap: str = "<ctrl>+<shift>+s"
+    saved_region: Optional[List[int]] = None  # [left, top, width, height]
+    show_floating_toolbar: bool = True
     upscale_min_width: int = 1400
     keep_on_top: bool = True
     cache_size: int = 512
@@ -41,10 +44,39 @@ class AppConfig:
             self.upscale_min_width = 1400
         if not isinstance(self.cache_size, int) or self.cache_size < 16:
             self.cache_size = 512
+        self.hotkey_snip = (self.hotkey_snip or "<ctrl>+<shift>+q").strip()
+        self.hotkey_quick_translate = (
+            self.hotkey_quick_translate or "<ctrl>+<shift>+d"
+        ).strip()
+        self.hotkey_swap = (self.hotkey_swap or "<ctrl>+<shift>+s").strip()
         self.readinvoice_server_url = (
             self.readinvoice_server_url or "http://127.0.0.1:8765"
         ).rstrip("/")
+
+        if self.saved_region is not None:
+            if (
+                isinstance(self.saved_region, (list, tuple))
+                and len(self.saved_region) == 4
+                and all(isinstance(v, (int, float)) for v in self.saved_region)
+            ):
+                left, top, width, height = (int(v) for v in self.saved_region)
+                if width >= 8 and height >= 8:
+                    self.saved_region = [left, top, width, height]
+                else:
+                    self.saved_region = None
+            else:
+                self.saved_region = None
         return self
+
+    def saved_region_tuple(self) -> Optional[Tuple[int, int, int, int]]:
+        if self.saved_region and len(self.saved_region) == 4:
+            return (
+                int(self.saved_region[0]),
+                int(self.saved_region[1]),
+                int(self.saved_region[2]),
+                int(self.saved_region[3]),
+            )
+        return None
 
     def lang_pair(self) -> Tuple[str, str]:
         """Return (source_lang, target_lang) for the current direction."""

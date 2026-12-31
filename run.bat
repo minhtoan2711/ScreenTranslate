@@ -15,7 +15,7 @@ if not exist ".venv" (
 call .venv\Scripts\activate.bat
 
 if not exist ".venv\.installed" (
-    echo [2/4] Dang cai dat thu vien - PyQt6, PaddleOCR, VietOCR, Argos Translate...
+    echo [2/4] Dang cai dat thu vien nhe - PyQt6, PaddleOCR, Argos Translate...
     python -m pip install --upgrade pip
     pip install -r requirements.txt
     if errorlevel 1 (

@@ -25,8 +25,11 @@ def _build_default_icon() -> QIcon:
 
 
 class ScreenTranslateTray(QSystemTrayIcon):
-    """System tray controller exposing capture, clipboard, direction, and settings."""
+    """System tray controller exposing capture, game mode, clipboard, and settings."""
 
+    action_toggle_toolbar = pyqtSignal()
+    action_select_region = pyqtSignal()
+    action_quick_translate = pyqtSignal()
     action_snip = pyqtSignal()
     action_paste = pyqtSignal()
     action_open_file = pyqtSignal()
@@ -40,7 +43,16 @@ class ScreenTranslateTray(QSystemTrayIcon):
         self.setToolTip("ScreenTranslate (Offline EN ↔ VI)")
 
         self._menu = QMenu()
-        self._act_snip = QAction("Chụp vùng & dịch", self._menu)
+        self._act_toolbar = QAction("Hiện/Ẩn thanh công cụ nổi", self._menu)
+        self._act_toolbar.triggered.connect(self.action_toggle_toolbar.emit)
+
+        self._act_select_region = QAction("Chọn vùng dịch game cố định", self._menu)
+        self._act_select_region.triggered.connect(self.action_select_region.emit)
+
+        self._act_quick = QAction("", self._menu)
+        self._act_quick.triggered.connect(self.action_quick_translate.emit)
+
+        self._act_snip = QAction("", self._menu)
         self._act_snip.triggered.connect(self.action_snip.emit)
 
         self._act_paste = QAction("Dịch ảnh từ Clipboard", self._menu)
@@ -61,7 +73,12 @@ class ScreenTranslateTray(QSystemTrayIcon):
         self._act_quit = QAction("Thoát", self._menu)
         self._act_quit.triggered.connect(self.action_quit.emit)
 
+        self._menu.addAction(self._act_toolbar)
+        self._menu.addSeparator()
+        self._menu.addAction(self._act_select_region)
+        self._menu.addAction(self._act_quick)
         self._menu.addAction(self._act_snip)
+        self._menu.addSeparator()
         self._menu.addAction(self._act_paste)
         self._menu.addAction(self._act_file)
         self._menu.addSeparator()
@@ -75,7 +92,11 @@ class ScreenTranslateTray(QSystemTrayIcon):
         self.refresh_config(config)
 
     def refresh_config(self, config: AppConfig) -> None:
-        self._act_snip.setText(f"Chụp vùng & dịch ({config.hotkey_snip})")
+        self._act_quick.setText(
+            f"Dịch nhanh vùng đã lưu ({config.hotkey_quick_translate})"
+        )
+        self._act_quick.setEnabled(config.saved_region_tuple() is not None)
+        self._act_snip.setText(f"Chụp chọn vùng mới ({config.hotkey_snip})")
         self._act_swap.setText(
             f"Hướng: {config.direction_label()} — nhấn để đảo ({config.hotkey_swap})"
         )

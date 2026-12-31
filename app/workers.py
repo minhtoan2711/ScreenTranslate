@@ -76,7 +76,7 @@ class OcrTranslateWorker(QThread):
                 "Không thấy ReadInvoice server — tự chuyển về OCR nội bộ..."
             )
 
-        label = "VietOCR (VI)" if src_lang == "vi" else "PaddleOCR (EN)"
+        label = f"PaddleOCR ({src_lang.upper()})"
         self.status.emit(f"Đang nhận diện văn bản bằng {label}...")
         return self.embedded_engine.extract_lines(self.image, lang=src_lang)
 

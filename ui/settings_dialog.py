@@ -18,13 +18,13 @@ from app.config import AppConfig
 
 
 class SettingsDialog(QDialog):
-    """Configures direction, display mode, OCR backend, server URL, and hotkeys."""
+    """Configures direction, display mode, OCR backend, game hotkeys, and toolbar."""
 
     def __init__(self, config: AppConfig, parent=None) -> None:
         super().__init__(parent)
         self._base_config = config
         self.setWindowTitle("ScreenTranslate — Cài đặt")
-        self.setMinimumWidth(420)
+        self.setMinimumWidth(440)
 
         form = QFormLayout(self)
 
@@ -45,7 +45,7 @@ class SettingsDialog(QDialog):
         form.addRow("Chế độ hiển thị:", self.mode_combo)
 
         self.ocr_combo = QComboBox()
-        self.ocr_combo.addItem("OCR nội bộ (PaddleOCR + VietOCR)", "embedded")
+        self.ocr_combo.addItem("PaddleOCR nội bộ (nhẹ, EN & VI)", "embedded")
         self.ocr_combo.addItem(
             "Server ReadInvoice-Offline (127.0.0.1:8765)", "readinvoice_server"
         )
@@ -57,8 +57,11 @@ class SettingsDialog(QDialog):
         self.server_url_edit = QLineEdit(config.readinvoice_server_url)
         form.addRow("URL ReadInvoice server:", self.server_url_edit)
 
+        self.hotkey_quick_edit = QLineEdit(config.hotkey_quick_translate)
+        form.addRow("Phím tắt dịch vùng đã lưu:", self.hotkey_quick_edit)
+
         self.hotkey_snip_edit = QLineEdit(config.hotkey_snip)
-        form.addRow("Phím tắt chụp:", self.hotkey_snip_edit)
+        form.addRow("Phím tắt chụp chọn vùng mới:", self.hotkey_snip_edit)
 
         self.hotkey_swap_edit = QLineEdit(config.hotkey_swap)
         form.addRow("Phím tắt đảo EN↔VI:", self.hotkey_swap_edit)
@@ -68,6 +71,10 @@ class SettingsDialog(QDialog):
         self.upscale_spin.setSingleStep(100)
         self.upscale_spin.setValue(config.upscale_min_width)
         form.addRow("Upscale nếu ảnh nhỏ hơn (px):", self.upscale_spin)
+
+        self.show_toolbar_chk = QCheckBox("Hiện thanh công cụ nổi khi mở app")
+        self.show_toolbar_chk.setChecked(config.show_floating_toolbar)
+        form.addRow("", self.show_toolbar_chk)
 
         self.keep_on_top_chk = QCheckBox("Luôn giữ cửa sổ kết quả trên cùng")
         self.keep_on_top_chk.setChecked(config.keep_on_top)
@@ -87,8 +94,11 @@ class SettingsDialog(QDialog):
             display_mode=self.mode_combo.currentData(),
             ocr_backend=self.ocr_combo.currentData(),
             readinvoice_server_url=self.server_url_edit.text().strip(),
+            hotkey_quick_translate=self.hotkey_quick_edit.text().strip()
+            or "<ctrl>+<shift>+d",
             hotkey_snip=self.hotkey_snip_edit.text().strip() or "<ctrl>+<shift>+q",
             hotkey_swap=self.hotkey_swap_edit.text().strip() or "<ctrl>+<shift>+s",
             upscale_min_width=self.upscale_spin.value(),
+            show_floating_toolbar=self.show_toolbar_chk.isChecked(),
             keep_on_top=self.keep_on_top_chk.isChecked(),
         ).normalized()
